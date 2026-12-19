@@ -1,3 +1,5 @@
+import { needlemanWunsch } from './alignment.js';
+
 const VALID_BASES = new Set(['A', 'T', 'G', 'C', 'U']);
 
 function cleanSequence(text) {
@@ -71,3 +73,18 @@ if (document.readyState === 'loading') {
 } else {
   initPreviews();
 }
+
+// Temporary Phase 3 console checks (will be removed later)
+const result = needlemanWunsch('GATTACA', 'GCATGCT', 1, -1, -2);
+console.table(result.matrix);
+console.log('GATTACA vs GCATGCT score:', result.score);
+
+const test1 = needlemanWunsch('A', 'T', 1, -1, -2);
+const test1Passed =
+  JSON.stringify(test1.matrix) === JSON.stringify([[0, -2], [-2, -1]]) &&
+  test1.score === -1;
+console.log('Test 1 ("A" vs "T"):', test1, test1Passed ? 'PASS' : 'FAIL');
+
+const test2 = needlemanWunsch('GAT', 'GAT', 1, -1, -2);
+const test2Passed = test2.score === 3;
+console.log('Test 2 ("GAT" vs "GAT"):', test2, test2Passed ? 'PASS' : 'FAIL');

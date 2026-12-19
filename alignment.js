@@ -1,0 +1,35 @@
+export function needlemanWunsch(seq1, seq2, match, mismatch, gap) {
+  // 1. Determine matrix dimensions (+1 row and +1 column for the leading gap row/column).
+  const rows = seq1.length + 1;
+  const cols = seq2.length + 1;
+
+  // 2. Create a 2D array filled with 0s of size (seq1.length + 1) by (seq2.length + 1).
+  const matrix = Array.from({ length: rows }, () => Array(cols).fill(0));
+
+  // 3. Fill the first column with cumulative gap penalties: 0, gap, 2*gap, 3*gap...
+  for (let i = 1; i < rows; i++) {
+    matrix[i][0] = i * gap;
+  }
+
+  // 4. Fill the first row with cumulative gap penalties: 0, gap, 2*gap, 3*gap...
+  for (let j = 1; j < cols; j++) {
+    matrix[0][j] = j * gap;
+  }
+
+  // 5. Fill every remaining cell with the best of three moves: diagonal, up, or left.
+  for (let i = 1; i < rows; i++) {
+    for (let j = 1; j < cols; j++) {
+      const diagonalScore = seq1[i - 1] === seq2[j - 1] ? match : mismatch;
+      const fromDiagonal = matrix[i - 1][j - 1] + diagonalScore;
+      const fromUp = matrix[i - 1][j] + gap;
+      const fromLeft = matrix[i][j - 1] + gap;
+
+      matrix[i][j] = Math.max(fromDiagonal, fromUp, fromLeft);
+    }
+  }
+
+  // 6. The final global alignment score is in the bottom-right cell.
+  const score = matrix[rows - 1][cols - 1];
+
+  return { matrix, score };
+}
