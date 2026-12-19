@@ -20,11 +20,21 @@
           <div class="field">
             <label for="seq1">Sequence 1</label>
             <textarea id="seq1" name="seq1" rows="3" placeholder="Enter first sequence (e.g. GATTACA)"></textarea>
+            <div id="preview1" class="seq-preview"></div>
           </div>
           <div class="field">
             <label for="seq2">Sequence 2</label>
             <textarea id="seq2" name="seq2" rows="3" placeholder="Enter second sequence (e.g. GCATGCT)"></textarea>
+            <div id="preview2" class="seq-preview"></div>
           </div>
+        </div>
+        <div class="seq-legend" aria-label="Base color legend">
+          <span>Legend:</span>
+          <span class="base base-A">A</span>
+          <span class="base base-T">T</span>
+          <span class="base base-G">G</span>
+          <span class="base base-C">C</span>
+          <span class="base base-U">U</span>
         </div>
       </section>
 
@@ -63,6 +73,6 @@
       <section id="result-area" aria-live="polite"></section>
     </main>
 
-    <script type="module" src="/src/main.js"></script>
+    <script type="module" src="./main.js"></script>
   </body>
 </html>
