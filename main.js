@@ -51,11 +51,23 @@ function renderPreview(textareaId, previewId) {
   }
 }
 
-const seq1 = document.getElementById('seq1');
-const seq2 = document.getElementById('seq2');
+function initPreviews() {
+  const seq1 = document.getElementById('seq1');
+  const seq2 = document.getElementById('seq2');
 
-seq1.addEventListener('input', () => renderPreview('seq1', 'preview1'));
-seq2.addEventListener('input', () => renderPreview('seq2', 'preview2'));
+  if (!seq1 || !seq2) {
+    return;
+  }
 
-renderPreview('seq1', 'preview1');
-renderPreview('seq2', 'preview2');
+  seq1.addEventListener('input', () => renderPreview('seq1', 'preview1'));
+  seq2.addEventListener('input', () => renderPreview('seq2', 'preview2'));
+
+  renderPreview('seq1', 'preview1');
+  renderPreview('seq2', 'preview2');
+}
+
+if (document.readyState === 'loading') {
+  document.addEventListener('DOMContentLoaded', initPreviews);
+} else {
+  initPreviews();
+}
