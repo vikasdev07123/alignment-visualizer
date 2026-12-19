@@ -7,7 +7,55 @@
     <title>Alignment Visualizer</title>
   </head>
   <body>
-    <h1>Alignment Visualizer</h1>
+    <header>
+      <h1>Alignment Visualizer</h1>
+      <p>Visualize global (Needleman-Wunsch) and local (Smith-Waterman) sequence alignments step by step.</p>
+    </header>
+
+    <main>
+      <section aria-labelledby="sequences-heading">
+        <h2 id="sequences-heading">Sequences</h2>
+        <div>
+          <label for="seq1">Sequence 1</label>
+          <textarea id="seq1" name="seq1" rows="3" placeholder="Enter first sequence (e.g. GATTACA)"></textarea>
+        </div>
+        <div>
+          <label for="seq2">Sequence 2</label>
+          <textarea id="seq2" name="seq2" rows="3" placeholder="Enter second sequence (e.g. GCATGCU)"></textarea>
+        </div>
+      </section>
+
+      <section aria-labelledby="scoring-heading">
+        <h2 id="scoring-heading">Scoring Settings</h2>
+        <div>
+          <label for="match">Match</label>
+          <input id="match" name="match" type="number" value="1" />
+        </div>
+        <div>
+          <label for="mismatch">Mismatch</label>
+          <input id="mismatch" name="mismatch" type="number" value="-1" />
+        </div>
+        <div>
+          <label for="gap">Gap</label>
+          <input id="gap" name="gap" type="number" value="-2" />
+        </div>
+      </section>
+
+      <section aria-labelledby="algorithm-heading">
+        <h2 id="algorithm-heading">Algorithm</h2>
+        <div>
+          <label for="algorithm">Algorithm</label>
+          <select id="algorithm" name="algorithm">
+            <option value="nw">Needleman-Wunsch (global)</option>
+            <option value="sw">Smith-Waterman (local)</option>
+          </select>
+        </div>
+        <button id="align-btn" type="button">Align</button>
+      </section>
+
+      <section id="result-area" aria-live="polite"></section>
+    </main>
+
     <script type="module" src="/src/main.js"></script>
   </body>
 </html>
