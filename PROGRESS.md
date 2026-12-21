@@ -56,6 +56,10 @@ Entries are listed oldest first from `git log --oneline --reverse`:
     - Added `@keyframes card-in` staggered load animation on `header` and cards, `.tile-pop` animation only for newly typed preview tiles (tracked via `previousPreviewLengths`), **Align** button hover lift / active press / `:focus-visible` outline, `countUp(element, target, duration = 800)` for the final score (supports negative numbers), and reduced-motion fallbacks.
     - How to check it: Refresh `http://localhost:5173/` to see the header and cards slide/fade in one after another; type a new letter to see only the new tile pop; hover/click/tab to **Align** for lift, press, and cyan focus ring; click **Align** to watch the final score count up smoothly from `0`. *(Status: committed, needs visual check in your browser because automated Chrome testing is unavailable without remote debugging enabled.)*
 
+13. **Phase 8: app shell with navigation and landing page**
+    - Added a sticky top navigation bar (`Home` and `New Analysis`), a landing page (`#page-home`) with hero copy, a **Start New Analysis** link button, a gently floating inline SVG DNA double helix colored with base CSS variables, and 4 feature cards with `Ready` / `Coming soon` badges; wrapped the existing tool in `#page-analysis`; and added a hash router in `main.js` using `hidden`, `aria-current="page"`, `document.title` updates, and heading focus management (`tabindex="-1"`).
+    - How to check it: Open `http://localhost:5173/` — you should see the sticky top bar, hero with floating DNA helix, and 4 feature cards (4 columns on desktop, 2 on tablet, 1 on phone). Click **Start New Analysis** or **New Analysis** to switch to `#analysis` (teal underline moves to the active link, tab title updates, and the existing tool works identically). Try visiting `#unknown` to confirm it falls back to Home.
+
 ## Files
 
 - `index.html` — Page structure and semantic markup: background canvas, header, sequence textareas with preview divs and legend, scoring inputs, algorithm dropdown, **Align** button, empty `#result-area`, and links to `style.css` and `/main.js`.
@@ -79,7 +83,7 @@ Entries are listed oldest first from `git log --oneline --reverse`:
 
 ## Next
 
-- [ ] Step 13 app shell (top navigation and landing page, current tool becomes the New Analysis page)
+- [x] Step 13 app shell (top navigation and landing page, current tool becomes the New Analysis page)
 - [ ] Smith-Waterman
 - [ ] Explain-this-cell on hover
 - [ ] Play, pause and next-step controls

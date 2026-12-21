@@ -9,69 +9,187 @@
   </head>
   <body>
     <canvas id="bg-canvas" aria-hidden="true"></canvas>
-    <header>
-      <h1>Alignment Visualizer</h1>
-      <p>Visualize global (Needleman-Wunsch) and local (Smith-Waterman) sequence alignments step by step.</p>
+
+    <header class="site-header">
+      <nav class="top-nav" aria-label="Primary navigation">
+        <a class="nav-brand" href="#home">Alignment Visualizer</a>
+        <div class="nav-links">
+          <a href="#home" data-route="home">Home</a>
+          <a href="#analysis" data-route="analysis">New Analysis</a>
+        </div>
+      </nav>
     </header>
 
     <main>
-      <section aria-labelledby="sequences-heading">
-        <h2 id="sequences-heading">Sequences</h2>
-        <div class="sequence-grid">
-          <div class="field">
-            <label for="seq1">Sequence 1</label>
-            <textarea id="seq1" name="seq1" rows="3" placeholder="Enter first sequence (e.g. GATTACA)"></textarea>
-            <div id="preview1" class="seq-preview"></div>
+      <section id="page-home" data-page="home">
+        <div class="hero">
+          <div class="hero-copy">
+            <h1 id="home-heading" tabindex="-1">Explore the Power of Sequence Alignment</h1>
+            <p class="hero-subtitle">
+              Visualize global and local sequence alignment step by step — inspect scoring matrices,
+              color-coded bases, and glowing traceback paths right in your browser.
+            </p>
+            <a class="cta-btn" href="#analysis">Start New Analysis</a>
           </div>
-          <div class="field">
-            <label for="seq2">Sequence 2</label>
-            <textarea id="seq2" name="seq2" rows="3" placeholder="Enter second sequence (e.g. GCATGCT)"></textarea>
-            <div id="preview2" class="seq-preview"></div>
+
+          <div class="hero-visual" aria-hidden="true">
+            <svg class="dna-helix" viewBox="0 0 220 260" fill="none" xmlns="http://www.w3.org/2000/svg">
+              <!-- Base-pair rungs (A-T and G-C colored with existing CSS variables) -->
+              <g class="helix-rungs" stroke-width="4" stroke-linecap="round">
+                <line x1="69" y1="25" x2="110" y2="25" stroke="var(--base-A)" />
+                <line x1="110" y1="25" x2="151" y2="25" stroke="var(--base-T)" />
+
+                <line x1="52" y1="40" x2="110" y2="40" stroke="var(--base-G)" />
+                <line x1="110" y1="40" x2="168" y2="40" stroke="var(--base-C)" />
+
+                <line x1="69" y1="55" x2="110" y2="55" stroke="var(--base-T)" />
+                <line x1="110" y1="55" x2="151" y2="55" stroke="var(--base-A)" />
+
+                <line x1="69" y1="85" x2="110" y2="85" stroke="var(--base-C)" />
+                <line x1="110" y1="85" x2="151" y2="85" stroke="var(--base-G)" />
+
+                <line x1="52" y1="100" x2="110" y2="100" stroke="var(--base-A)" />
+                <line x1="110" y1="100" x2="168" y2="100" stroke="var(--base-T)" />
+
+                <line x1="69" y1="115" x2="110" y2="115" stroke="var(--base-G)" />
+                <line x1="110" y1="115" x2="151" y2="115" stroke="var(--base-C)" />
+
+                <line x1="69" y1="145" x2="110" y2="145" stroke="var(--base-C)" />
+                <line x1="110" y1="145" x2="151" y2="145" stroke="var(--base-G)" />
+
+                <line x1="52" y1="160" x2="110" y2="160" stroke="var(--base-T)" />
+                <line x1="110" y1="160" x2="168" y2="160" stroke="var(--base-A)" />
+
+                <line x1="69" y1="175" x2="110" y2="175" stroke="var(--base-A)" />
+                <line x1="110" y1="175" x2="151" y2="175" stroke="var(--base-T)" />
+
+                <line x1="69" y1="205" x2="110" y2="205" stroke="var(--base-G)" />
+                <line x1="110" y1="205" x2="151" y2="205" stroke="var(--base-C)" />
+
+                <line x1="52" y1="220" x2="110" y2="220" stroke="var(--base-T)" />
+                <line x1="110" y1="220" x2="168" y2="220" stroke="var(--base-A)" />
+
+                <line x1="69" y1="235" x2="110" y2="235" stroke="var(--base-C)" />
+                <line x1="110" y1="235" x2="151" y2="235" stroke="var(--base-G)" />
+              </g>
+
+              <!-- Two wavy backbone strands -->
+              <path
+                d="M110 10 C140 20, 168 29, 168 40 C168 51, 140 60, 110 70 C80 80, 52 89, 52 100 C52 111, 80 120, 110 130 C140 140, 168 149, 168 160 C168 171, 140 180, 110 190 C80 200, 52 209, 52 220 C52 231, 80 240, 110 250"
+                stroke="var(--highlight-cyan)"
+                stroke-width="4.5"
+                stroke-linecap="round"
+              />
+              <path
+                d="M110 10 C80 20, 52 29, 52 40 C52 51, 80 60, 110 70 C140 80, 168 89, 168 100 C168 111, 140 120, 110 130 C80 140, 52 149, 52 160 C52 171, 80 180, 110 190 C140 200, 168 209, 168 220 C168 231, 140 240, 110 250"
+                stroke="var(--accent-teal)"
+                stroke-width="4.5"
+                stroke-linecap="round"
+              />
+            </svg>
           </div>
         </div>
-        <div class="seq-legend" aria-label="Base color legend">
-          <span>Legend:</span>
-          <span class="base base-A">A</span>
-          <span class="base base-T">T</span>
-          <span class="base base-G">G</span>
-          <span class="base base-C">C</span>
-          <span class="base base-U">U</span>
+
+        <div class="features-grid">
+          <article class="feature-card">
+            <div class="feature-card-header">
+              <h2>Global and Local Alignment</h2>
+              <span class="badge badge-ready">Ready</span>
+            </div>
+            <p>Run Needleman-Wunsch global alignment with customizable match, mismatch, and gap scores.</p>
+            <p class="feature-note">Smith-Waterman local alignment is coming soon.</p>
+          </article>
+
+          <article class="feature-card">
+            <div class="feature-card-header">
+              <h2>Interactive Visualization</h2>
+              <span class="badge badge-ready">Ready</span>
+            </div>
+            <p>Watch the scoring matrix fill in a diagonal wave and follow the glowing traceback path.</p>
+          </article>
+
+          <article class="feature-card">
+            <div class="feature-card-header">
+              <h2>Multi-Format Support</h2>
+              <span class="badge badge-soon">Coming soon</span>
+            </div>
+            <p>Work with DNA, RNA, and protein sequences, plus direct FASTA file upload.</p>
+          </article>
+
+          <article class="feature-card">
+            <div class="feature-card-header">
+              <h2>Detailed Analysis</h2>
+              <span class="badge badge-soon">Coming soon</span>
+            </div>
+            <p>Inspect identity percentage, detailed alignment scores, and export your results.</p>
+          </article>
         </div>
       </section>
 
-      <section aria-labelledby="scoring-heading">
-        <h2 id="scoring-heading">Scoring Settings</h2>
-        <div class="scoring-row">
-          <div class="field">
-            <label for="match">Match</label>
-            <input id="match" name="match" type="number" value="1" />
-          </div>
-          <div class="field">
-            <label for="mismatch">Mismatch</label>
-            <input id="mismatch" name="mismatch" type="number" value="-1" />
-          </div>
-          <div class="field">
-            <label for="gap">Gap</label>
-            <input id="gap" name="gap" type="number" value="-2" />
-          </div>
+      <section id="page-analysis" data-page="analysis" hidden>
+        <div class="analysis-intro">
+          <h1 id="analysis-heading" tabindex="-1">New Analysis</h1>
+          <p>Visualize global (Needleman-Wunsch) and local (Smith-Waterman) sequence alignments step by step.</p>
         </div>
-      </section>
 
-      <section aria-labelledby="algorithm-heading">
-        <h2 id="algorithm-heading">Algorithm</h2>
-        <div class="algorithm-row">
-          <div class="field">
-            <label for="algorithm">Algorithm</label>
-            <select id="algorithm" name="algorithm">
-              <option value="nw">Needleman-Wunsch (global)</option>
-              <option value="sw">Smith-Waterman (local)</option>
-            </select>
+        <section aria-labelledby="sequences-heading">
+          <h2 id="sequences-heading">Sequences</h2>
+          <div class="sequence-grid">
+            <div class="field">
+              <label for="seq1">Sequence 1</label>
+              <textarea id="seq1" name="seq1" rows="3" placeholder="Enter first sequence (e.g. GATTACA)"></textarea>
+              <div id="preview1" class="seq-preview"></div>
+            </div>
+            <div class="field">
+              <label for="seq2">Sequence 2</label>
+              <textarea id="seq2" name="seq2" rows="3" placeholder="Enter second sequence (e.g. GCATGCT)"></textarea>
+              <div id="preview2" class="seq-preview"></div>
+            </div>
           </div>
-          <button id="align-btn" type="button">Align</button>
-        </div>
-      </section>
+          <div class="seq-legend" aria-label="Base color legend">
+            <span>Legend:</span>
+            <span class="base base-A">A</span>
+            <span class="base base-T">T</span>
+            <span class="base base-G">G</span>
+            <span class="base base-C">C</span>
+            <span class="base base-U">U</span>
+          </div>
+        </section>
 
-      <section id="result-area" aria-live="polite"></section>
+        <section aria-labelledby="scoring-heading">
+          <h2 id="scoring-heading">Scoring Settings</h2>
+          <div class="scoring-row">
+            <div class="field">
+              <label for="match">Match</label>
+              <input id="match" name="match" type="number" value="1" />
+            </div>
+            <div class="field">
+              <label for="mismatch">Mismatch</label>
+              <input id="mismatch" name="mismatch" type="number" value="-1" />
+            </div>
+            <div class="field">
+              <label for="gap">Gap</label>
+              <input id="gap" name="gap" type="number" value="-2" />
+            </div>
+          </div>
+        </section>
+
+        <section aria-labelledby="algorithm-heading">
+          <h2 id="algorithm-heading">Algorithm</h2>
+          <div class="algorithm-row">
+            <div class="field">
+              <label for="algorithm">Algorithm</label>
+              <select id="algorithm" name="algorithm">
+                <option value="nw">Needleman-Wunsch (global)</option>
+                <option value="sw">Smith-Waterman (local)</option>
+              </select>
+            </div>
+            <button id="align-btn" type="button">Align</button>
+          </div>
+        </section>
+
+        <section id="result-area" aria-live="polite"></section>
+      </section>
     </main>
 
     <script type="module" src="/main.js"></script>

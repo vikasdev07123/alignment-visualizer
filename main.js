@@ -335,6 +335,46 @@ function syncPreviewsAndBackground() {
   updateBackground(cleaned1, cleaned2);
 }
 
+const ROUTES = {
+  home: 'Alignment Visualizer — Home',
+  analysis: 'Alignment Visualizer — New Analysis',
+};
+
+function navigateToRoute(moveFocus = false) {
+  const rawHash = location.hash.replace(/^#/, '').toLowerCase();
+  const page = Object.hasOwn(ROUTES, rawHash) ? rawHash : 'home';
+
+  const pages = document.querySelectorAll('[data-page]');
+  let activePageEl = null;
+
+  for (const section of pages) {
+    const isActive = section.dataset.page === page;
+    section.hidden = !isActive;
+    if (isActive) {
+      activePageEl = section;
+    }
+  }
+
+  const navLinks = document.querySelectorAll('.nav-links a[data-route]');
+  for (const link of navLinks) {
+    if (link.dataset.route === page) {
+      link.setAttribute('aria-current', 'page');
+    } else {
+      link.removeAttribute('aria-current');
+    }
+  }
+
+  document.title = ROUTES[page];
+
+  if (moveFocus && activePageEl) {
+    const heading = activePageEl.querySelector('h1');
+    if (heading) {
+      heading.focus({ preventScroll: true });
+    }
+    window.scrollTo(0, 0);
+  }
+}
+
 function initApp() {
   const seq1 = document.getElementById('seq1');
   const seq2 = document.getElementById('seq2');
@@ -349,7 +389,9 @@ function initApp() {
   seq1.addEventListener('input', syncPreviewsAndBackground);
   seq2.addEventListener('input', syncPreviewsAndBackground);
   alignBtn.addEventListener('click', handleAlignClick);
+  window.addEventListener('hashchange', () => navigateToRoute(true));
 
+  navigateToRoute(false);
   syncPreviewsAndBackground();
 }
 
