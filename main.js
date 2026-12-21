@@ -181,7 +181,9 @@ function renderMatrix(seq1, seq2, matrix) {
     for (let j = 0; j < matrix[i].length; j++) {
       const td = document.createElement('td');
       td.textContent = matrix[i][j];
-      td.style.animationDelay = `${Math.min((i + j) * 40, 1500)}ms`;
+      td.dataset.row = i;
+      td.dataset.col = j;
+      td.style.setProperty('--cell-delay', `${Math.min((i + j) * 40, 1500)}ms`);
 
       if (i >= 1 && j >= 1 && seq1[i - 1] === seq2[j - 1]) {
         td.classList.add('cell-match');
@@ -243,9 +245,23 @@ function handleAlignClick() {
   }
 
   const result = needlemanWunsch(seq1, seq2, match, mismatch, gap);
-  const maxWaveDelay = Math.min((seq1.length + seq2.length) * 40, 1500);
+  const waveDuration = Math.min((seq1.length + seq2.length) * 40, 1500);
+  const pathExtraCap = 2000;
+  const maxPathExtra = Math.min(Math.max(result.path.length - 1, 0) * 120, pathExtraCap);
+  const alignmentDelay = waveDuration + maxPathExtra + 500;
+
   renderMatrix(seq1, seq2, result.matrix);
-  renderAlignment(result.alignedSeq1, result.alignedSeq2, maxWaveDelay + 300);
+
+  result.path.forEach(([row, col], index) => {
+    const cell = resultArea.querySelector(`.matrix-table td[data-row="${row}"][data-col="${col}"]`);
+    if (cell) {
+      cell.classList.add('cell-path');
+      const extraDelay = Math.min(index * 120, pathExtraCap);
+      cell.style.setProperty('--path-delay', `${waveDuration + extraDelay}ms`);
+    }
+  });
+
+  renderAlignment(result.alignedSeq1, result.alignedSeq2, alignmentDelay);
 
   const matchCells = resultArea.querySelectorAll('.matrix-table td.cell-match[data-base]');
   const matchedBases = [...new Set([...matchCells].map((cell) => cell.dataset.base))];

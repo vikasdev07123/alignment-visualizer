@@ -315,8 +315,30 @@ select:focus {
   font-size: 0.92rem;
   color: var(--text-main);
   background-color: rgba(14, 23, 47, 0.45);
-  animation: cell-pop 300ms ease-out;
-  animation-fill-mode: backwards;
+  animation: cell-pop 300ms ease-out var(--cell-delay, 0ms) backwards;
+}
+
+.matrix-table td.cell-path {
+  position: relative;
+  z-index: 1;
+  animation:
+    cell-pop 300ms ease-out var(--cell-delay, 0ms) backwards,
+    path-glow 500ms ease-out var(--path-delay, 0ms) both;
+}
+
+@keyframes path-glow {
+  from {
+    border-color: var(--border-subtle);
+    box-shadow: none;
+    color: var(--text-main);
+  }
+  to {
+    border: 2px solid var(--highlight-cyan);
+    box-shadow:
+      0 0 12px color-mix(in srgb, var(--highlight-cyan) 50%, transparent),
+      inset 0 0 6px color-mix(in srgb, var(--highlight-cyan) 22%, transparent);
+    color: #ffffff;
+  }
 }
 
 .cell-match[data-base="A"] {
@@ -434,5 +456,14 @@ select:focus {
   .matrix-table td,
   .alignment-section {
     animation: none;
+  }
+
+  .matrix-table td.cell-path {
+    animation: none;
+    border: 2px solid var(--highlight-cyan);
+    box-shadow:
+      0 0 12px color-mix(in srgb, var(--highlight-cyan) 50%, transparent),
+      inset 0 0 6px color-mix(in srgb, var(--highlight-cyan) 22%, transparent);
+    color: #ffffff;
   }
 }
