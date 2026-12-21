@@ -1,7 +1,7 @@
 const AMBIENT_COUNT = 20;
 const MAX_TOTAL_ORBS = 120;
 const MAX_SEQ_ORBS = MAX_TOTAL_ORBS - AMBIENT_COUNT;
-const MAX_OPACITY = 0.35;
+const MAX_OPACITY = 0.22;
 const PULSE_DURATION_MS = 1000;
 const VALID_BASES = new Set(['A', 'T', 'G', 'C', 'U']);
 
@@ -29,7 +29,7 @@ function readPaletteFromCSS() {
     C: read('--base-C'),
     U: read('--base-U'),
     gap: read('--base-gap'),
-    ambient: read('--accent-teal'),
+    ambient: read('--primary') || read('--accent-teal'),
   };
 }
 
@@ -41,7 +41,7 @@ function createOrb(base, color, isAmbient = false) {
   const radius = isAmbient ? randomBetween(70, 140) : randomBetween(55, 115);
   const speed = isAmbient ? randomBetween(8, 18) : randomBetween(14, 34);
   const angle = Math.random() * Math.PI * 2;
-  const targetAlpha = isAmbient ? randomBetween(0.06, 0.11) : randomBetween(0.16, 0.25);
+  const targetAlpha = isAmbient ? randomBetween(0.04, 0.07) : randomBetween(0.1, 0.16);
 
   return {
     base,
@@ -166,8 +166,8 @@ function drawFrame(now) {
     }
 
     const pulse = reducedMotionQuery?.matches ? 0 : getPulseFactor(orb.base, now);
-    const drawRadius = orb.radius * (1 + pulse * 0.45);
-    const drawAlpha = Math.min(orb.alpha + pulse * 0.14, MAX_OPACITY);
+    const drawRadius = orb.radius * (1 + pulse * 0.4);
+    const drawAlpha = Math.min(orb.alpha + pulse * 0.08, MAX_OPACITY);
 
     const gradient = ctx.createRadialGradient(
       orb.x,
@@ -181,6 +181,8 @@ function drawFrame(now) {
     gradient.addColorStop(1, 'transparent');
 
     ctx.save();
+    // Normal blending ("source-over") keeps orbs softly tinted on a light background.
+    ctx.globalCompositeOperation = 'source-over';
     ctx.globalAlpha = drawAlpha;
     ctx.fillStyle = gradient;
     ctx.beginPath();
