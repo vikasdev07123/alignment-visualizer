@@ -1,4 +1,5 @@
 import { needlemanWunsch } from './alignment.js';
+import { initBackground, updateBackground, pulseBackground } from './background.js';
 
 const VALID_BASES = new Set(['A', 'T', 'G', 'C', 'U']);
 
@@ -246,10 +247,27 @@ function handleAlignClick() {
   renderMatrix(seq1, seq2, result.matrix);
   renderAlignment(result.alignedSeq1, result.alignedSeq2, maxWaveDelay + 300);
 
+  const matchCells = resultArea.querySelectorAll('.matrix-table td.cell-match[data-base]');
+  const matchedBases = [...new Set([...matchCells].map((cell) => cell.dataset.base))];
+  if (matchedBases.length > 0) {
+    pulseBackground(matchedBases);
+  }
+
   const scoreEl = document.createElement('p');
   scoreEl.className = 'result-score';
   scoreEl.textContent = `Final score: ${result.score}`;
   resultArea.prepend(scoreEl);
+}
+
+function syncPreviewsAndBackground() {
+  const seq1Input = document.getElementById('seq1');
+  const seq2Input = document.getElementById('seq2');
+  const cleaned1 = seq1Input ? cleanSequence(seq1Input.value) : '';
+  const cleaned2 = seq2Input ? cleanSequence(seq2Input.value) : '';
+
+  renderPreview('seq1', 'preview1');
+  renderPreview('seq2', 'preview2');
+  updateBackground(cleaned1, cleaned2);
 }
 
 function initApp() {
@@ -261,12 +279,13 @@ function initApp() {
     return;
   }
 
-  seq1.addEventListener('input', () => renderPreview('seq1', 'preview1'));
-  seq2.addEventListener('input', () => renderPreview('seq2', 'preview2'));
+  initBackground();
+
+  seq1.addEventListener('input', syncPreviewsAndBackground);
+  seq2.addEventListener('input', syncPreviewsAndBackground);
   alignBtn.addEventListener('click', handleAlignClick);
 
-  renderPreview('seq1', 'preview1');
-  renderPreview('seq2', 'preview2');
+  syncPreviewsAndBackground();
 }
 
 if (document.readyState === 'loading') {
