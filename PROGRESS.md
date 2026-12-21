@@ -1,0 +1,104 @@
+# Sequence Alignment Visualizer — Progress
+
+## Project
+
+A browser-based sequence alignment visualizer for learning dynamic programming alignment algorithms (currently Needleman-Wunsch global alignment, with Smith-Waterman local alignment planned next). It is built with plain HTML, CSS, vanilla JavaScript (ES modules), and Vite — no frameworks or animation libraries.
+
+## Done
+
+Entries are listed oldest first from `git log --oneline --reverse`:
+
+1. **`8c839c7` — Phase 1: Vite project setup**
+   - Scaffolded a vanilla JavaScript Vite project with `.gitignore` ignoring `node_modules` and `dist`, cleared the demo counter UI so `index.html` showed only the `Alignment Visualizer` heading, and installed dependencies.
+   - How to check it: In this commit, opening `http://localhost:5173/` showed only the plain heading **Alignment Visualizer** with no demo counter or images.
+
+2. **`8c15a31` — Phase 2: HTML structure for inputs**
+   - Added semantic HTML in `index.html` for the header, two sequence textareas (`seq1`, `seq2`), scoring inputs (`match`, `mismatch`, `gap`), algorithm dropdown (`algorithm`), **Align** button (`align-btn`), and empty `#result-area` section.
+   - How to check it: You should see labeled inputs for Sequence 1 and Sequence 2, Match (`1`), Mismatch (`-1`), Gap (`-2`), an algorithm dropdown (`Needleman-Wunsch (global)` / `Smith-Waterman (local)`), and an **Align** button (unstyled at that commit).
+
+3. **`4d50b2d` — Phase 2: CSS dark theme and layout**
+   - Created `style.css` with `:root` theme variables, centered `900px` layout, card sections, side-by-side CSS Grid for sequences, Flexbox scoring row, styled dark inputs, teal **Align** button, monospace textareas, and a single `600px` mobile media query; updated the second sequence placeholder to `GCATGCT`.
+   - How to check it: The page shows a dark navy theme with rounded cards, two sequence boxes side by side on desktop (stacked below `600px`), scoring inputs in one row, and a teal **Align** button that goes full-width on mobile.
+
+4. **`2218bf7` — Phase 2: color-coded base preview**
+   - Added base color CSS variables (`A`, `T`, `G`, `C`, `U`, gap `-`), `.base` tile styles, `#preview1` / `#preview2` divs and legend row in `index.html`, and created `main.js` with `cleanSequence`, `renderPreview`, live `input` listeners, and invalid-character warnings.
+   - How to check it: Typing `GATTACA` or `GCATGCT` shows colored letter tiles under each textarea; typing a letter like `X` shows a neutral dashed tile and `Invalid character: X` beneath the preview.
+
+5. **`6ac4abb` — Phase 2: fix preview, render on page load**
+   - Changed the script tag in `index.html` to `/main.js` and wrapped preview initialization in `initPreviews()` with a `DOMContentLoaded` readiness check so previews render once on load as well as on typing.
+   - How to check it: Reload `http://localhost:5173/` when text is already present in either textarea and the colored tiles should appear right away without needing to type first.
+
+6. **`d9a8bda` — Phase 3: Needleman-Wunsch matrix logic**
+   - Created `alignment.js` exporting `needlemanWunsch(seq1, seq2, match, mismatch, gap)` returning `{ matrix, score }`, and added temporary console checks in `main.js` (removed in Phase 4).
+   - How to check it: Verified via Node (and console logs at that commit): `("GATTACA", "GCATGCT", 1, -1, -2)` gave score `-1`, `("A", "T", 1, -1, -2)` gave `[[0,-2],[-2,-1]]` with score `-1`, and `("GAT", "GAT", 1, -1, -2)` gave score `3`.
+
+7. **`46733c7` — Phase 4: render matrix on page**
+   - Removed the temporary console logs from `main.js`, wired `#align-btn` to run `needlemanWunsch` (showing an error if either sequence is empty and `"Smith-Waterman coming soon"` if Smith-Waterman is selected), added `renderMatrix` to build a horizontally scrollable `<table>` with colored base headers, and showed the final score above the table.
+   - How to check it: Enter `GATTACA` and `GCATGCT` and click **Align** — you should see `Final score: -1` above a dark-themed monospace scoring table that scrolls sideways on narrow screens.
+
+8. **`0788e41` — Phase 5: traceback and aligned result**
+   - Extended `needlemanWunsch` in `alignment.js` to trace back from bottom-right to `[0, 0]` and return `{ matrix, score, alignedSeq1, alignedSeq2, path }`; added `renderAlignment` in `main.js` to display the aligned tile rows, `|` match markers, gray gap tiles, and match/mismatch/gap counts below the matrix.
+   - How to check it: Click **Align** with `GATTACA` and `GCATGCT` — below the matrix you should see the aligned sequence rows with `|` under matches and a summary line showing Matches, Mismatches, and Gaps.
+
+9. **`7626c78` — Phase 5: colored match cells and wave animation**
+   - Added `.cell-match` and `data-base` attributes in `renderMatrix`, soft `color-mix()` tints per base in `style.css`, a diagonal `@keyframes cell-pop` wave capped at `1500ms`, a delayed fade-in on the Aligned Sequences section, and `@media (prefers-reduced-motion: reduce)` support.
+   - How to check it: Click **Align** — cells where the row and column letters match should have a soft colored tint, the grid should pop in as a diagonal wave from top-left to bottom-right, and **Aligned Sequences** should fade in afterwards.
+
+10. **`60b93f8` — Phase 6: reactive animated background**
+    - Added `<canvas id="bg-canvas">` in `index.html`, styled it fixed behind the cards in `style.css`, created `background.js` (`initBackground`, `updateBackground`, `pulseBackground`) reading colors from CSS variables, with 20 ambient teal orbs, a 120-orb cap, smooth fade-in/fade-out, 1-second pulse on matched bases, `document.hidden` pause, and reduced-motion static rendering; wired it into `main.js`.
+    - How to check it: Look behind the cards for faint drifting teal orbs; typing letters adds/removes softly glowing base-colored orbs, clicking **Align** pulses the matched bases for about 1 second, and switching browser tabs pauses the loop.
+
+11. **`e643aa1` — Phase 6: glowing traceback path**
+    - Added `data-row` and `data-col` attributes to matrix cells in `renderMatrix`, applied `.cell-path` with staggered `--path-delay` values in traceback order (capped at `2000ms` extra after the wave), added `@keyframes path-glow` with a `2px` cyan border/shadow glow that stays lit, moved the **Aligned Sequences** fade-in after the last path cell glows, and added instant glow for reduced motion.
+    - How to check it: Click **Align** with `GATTACA` vs `GCATGCT` (8 diagonal cells light up from bottom-right to top-left) or `GAT` vs `GT` (4 path cells light up and the aligned result shows `GAT` over `G-T`).
+
+12. **`ec20a19` — Phase 7: micro-interactions** *(committed, needs visual check)*
+    - Added `@keyframes card-in` staggered load animation on `header` and cards, `.tile-pop` animation only for newly typed preview tiles (tracked via `previousPreviewLengths`), **Align** button hover lift / active press / `:focus-visible` outline, `countUp(element, target, duration = 800)` for the final score (supports negative numbers), and reduced-motion fallbacks.
+    - How to check it: Refresh `http://localhost:5173/` to see the header and cards slide/fade in one after another; type a new letter to see only the new tile pop; hover/click/tab to **Align** for lift, press, and cyan focus ring; click **Align** to watch the final score count up smoothly from `0`. *(Status: committed, needs visual check in your browser because automated Chrome testing is unavailable without remote debugging enabled.)*
+
+## Files
+
+- `index.html` — Page structure and semantic markup: background canvas, header, sequence textareas with preview divs and legend, scoring inputs, algorithm dropdown, **Align** button, empty `#result-area`, and links to `style.css` and `/main.js`.
+- `style.css` — All visual styling and CSS animations: `:root` dark navy theme and base color variables, card/grid/flex layout, mobile breakpoint (`600px`), `.base` tiles, matrix table styles, match-cell `color-mix()` tints, `cell-pop` / `path-glow` / `card-in` / `tile-pop` / `fade-in` keyframes, button micro-interactions, and `prefers-reduced-motion` rules.
+- `main.js` — UI controller: sequence cleaning, incremental color-coded previews, invalid-character warnings, background syncing, **Align** click handler, matrix and alignment DOM rendering, path glow class assignment, and `countUp` score animation.
+- `alignment.js` — Alignment algorithm module: exports `needlemanWunsch(seq1, seq2, match, mismatch, gap)` returning `{ matrix, score, alignedSeq1, alignedSeq2, path }`.
+- `background.js` — Ambient canvas animation module: exports `initBackground()`, `updateBackground(seq1, seq2)`, and `pulseBackground(bases)` using CSS variable colors, `requestAnimationFrame`, `devicePixelRatio` cap, `document.hidden` pause, and reduced-motion support.
+- `package.json` / `package-lock.json` — Vite project configuration and locked dev dependency (`vite`).
+- `.gitignore` — Excludes `node_modules`, `dist`, logs, and editor files from Git.
+- `public/favicon.svg` — Browser tab icon referenced by `index.html`.
+- `src/main.js` / `src/style.css` — Unused starter files left from the initial Vite scaffold (`index.html` loads root `/main.js` and `./style.css` instead).
+
+## Known Limits
+
+- **Smith-Waterman is not implemented yet**: selecting `Smith-Waterman (local)` displays `"Smith-Waterman coming soon"`.
+- **No FASTA upload**: sequences must be pasted or typed into the textareas.
+- **No export**: alignments and matrices cannot be downloaded or exported yet.
+- **DNA and RNA letters only**: preview validation accepts only `A`, `T`, `G`, `C`, and `U` (other characters show a warning and neutral style; no protein/amino acid support or BLOSUM62).
+- **No automated test suite or README yet**: checks so far were run ad-hoc with Node, and there is no `README.md`.
+- **Visual browser check pending on Phase 7**: automated browser verification could not connect because Chrome remote debugging was not enabled; Phase 7 is marked as committed and needs a manual visual check.
+
+## Next
+
+- [ ] Step 13 app shell (top navigation and landing page, current tool becomes the New Analysis page)
+- [ ] Smith-Waterman
+- [ ] Explain-this-cell on hover
+- [ ] Play, pause and next-step controls
+- [ ] Results cards
+- [ ] Recent analyses saved in the browser
+- [ ] Sample library
+- [ ] Global vs local comparison
+- [ ] FASTA upload and export
+- [ ] Protein and BLOSUM62
+- [ ] README, tests, GitHub and deploy
+
+## How to Run
+
+1. Install dependencies (first time only):
+   ```bash
+   npm install
+   ```
+2. Start the Vite development server:
+   ```bash
+   npm run dev
+   ```
+3. Open the `http://localhost:5173/` link shown in your terminal. **Never open `index.html` directly as a file (`file:///`)**, because browsers block JavaScript ES modules (`type="module"`) on `file://` URLs.
