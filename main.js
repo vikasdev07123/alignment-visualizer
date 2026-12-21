@@ -1,5 +1,6 @@
 import { needlemanWunsch } from './alignment.js';
 import { initBackground, updateBackground, pulseBackground } from './background.js';
+import { initHeroPreview } from './preview.js';
 
 const VALID_BASES = new Set(['A', 'T', 'G', 'C', 'U']);
 const previousPreviewLengths = new Map();
@@ -375,179 +376,6 @@ function navigateToRoute(moveFocus = false) {
   }
 }
 
-function renderHeroHelix() {
-  const container = document.getElementById('helix-container');
-  if (!container) {
-    return;
-  }
-
-  const svgNS = 'http://www.w3.org/2000/svg';
-  const createSvgEl = (tag, attrs = {}) => {
-    const el = document.createElementNS(svgNS, tag);
-    for (const [key, value] of Object.entries(attrs)) {
-      el.setAttribute(key, String(value));
-    }
-    return el;
-  };
-
-  const width = 320;
-  const height = 440;
-  const cx = width / 2;
-  const amplitude = 88;
-  const stepCount = 26;
-  const yStart = 24;
-  const yEnd = 416;
-  const yStep = (yEnd - yStart) / (stepCount - 1);
-  const basePairs = [
-    ['A', 'T'],
-    ['G', 'C'],
-    ['C', 'G'],
-    ['T', 'A'],
-  ];
-
-  const svg = createSvgEl('svg', {
-    class: 'dna-helix',
-    viewBox: `0 0 ${width} ${height}`,
-    fill: 'none',
-    'aria-hidden': 'true',
-  });
-
-  // Blue gradients for the two backbone strands
-  const defs = createSvgEl('defs');
-  const grad1 = createSvgEl('linearGradient', {
-    id: 'helix-strand-1',
-    x1: '0%',
-    y1: '0%',
-    x2: '0%',
-    y2: '100%',
-  });
-  grad1.appendChild(createSvgEl('stop', { offset: '0%', 'stop-color': '#1d4ed8' }));
-  grad1.appendChild(createSvgEl('stop', { offset: '50%', 'stop-color': '#3b82f6' }));
-  grad1.appendChild(createSvgEl('stop', { offset: '100%', 'stop-color': '#0284c7' }));
-
-  const grad2 = createSvgEl('linearGradient', {
-    id: 'helix-strand-2',
-    x1: '0%',
-    y1: '0%',
-    x2: '0%',
-    y2: '100%',
-  });
-  grad2.appendChild(createSvgEl('stop', { offset: '0%', 'stop-color': '#0284c7' }));
-  grad2.appendChild(createSvgEl('stop', { offset: '50%', 'stop-color': '#2563eb' }));
-  grad2.appendChild(createSvgEl('stop', { offset: '100%', 'stop-color': '#1e40af' }));
-
-  defs.appendChild(grad1);
-  defs.appendChild(grad2);
-  svg.appendChild(defs);
-
-  const strand1Points = [];
-  const strand2Points = [];
-  const drawItems = [];
-
-  for (let i = 0; i < stepCount; i++) {
-    const t = i * 0.42;
-    const y = yStart + i * yStep;
-    const offsetX = Math.sin(t) * amplitude;
-    const z1 = Math.cos(t); // -1 (back) to +1 (front)
-    const z2 = -z1;
-
-    const p1 = { x: cx + offsetX, y, z: z1, strand: 1 };
-    const p2 = { x: cx - offsetX, y, z: z2, strand: 2 };
-    strand1Points.push(p1);
-    strand2Points.push(p2);
-
-    // Base-pair rung between strand 1 and strand 2 (colored A-T, G-C)
-    const [leftBase, rightBase] = basePairs[i % basePairs.length];
-    const rungDepth = 1 - Math.abs(z1) * 0.35;
-    const rungOpacity = (0.3 + rungDepth * 0.55).toFixed(2);
-    const rungZ = -0.5; // Drawn behind front nodes and ahead of far-back nodes
-
-    drawItems.push({
-      z: rungZ,
-      node: createSvgEl('line', {
-        x1: p1.x.toFixed(1),
-        y1: y.toFixed(1),
-        x2: cx.toFixed(1),
-        y2: y.toFixed(1),
-        stroke: `var(--base-${leftBase})`,
-        'stroke-width': (3.2 + rungDepth * 1.4).toFixed(2),
-        'stroke-opacity': rungOpacity,
-        'stroke-linecap': 'round',
-      }),
-    });
-    drawItems.push({
-      z: rungZ,
-      node: createSvgEl('line', {
-        x1: cx.toFixed(1),
-        y1: y.toFixed(1),
-        x2: p2.x.toFixed(1),
-        y2: y.toFixed(1),
-        stroke: `var(--base-${rightBase})`,
-        'stroke-width': (3.2 + rungDepth * 1.4).toFixed(2),
-        'stroke-opacity': rungOpacity,
-        'stroke-linecap': 'round',
-      }),
-    });
-  }
-
-  // Backbone strand segments connecting consecutive nodes with depth-based width/opacity
-  const addSegments = (points, gradId) => {
-    for (let i = 0; i < points.length - 1; i++) {
-      const a = points[i];
-      const b = points[i + 1];
-      const avgZ = (a.z + b.z) / 2;
-      const depth = (avgZ + 1) / 2; // 0 (back) to 1 (front)
-
-      drawItems.push({
-        z: avgZ - 0.05,
-        node: createSvgEl('line', {
-          x1: a.x.toFixed(1),
-          y1: a.y.toFixed(1),
-          x2: b.x.toFixed(1),
-          y2: b.y.toFixed(1),
-          stroke: `url(#${gradId})`,
-          'stroke-width': (3 + depth * 3.2).toFixed(2),
-          'stroke-opacity': (0.35 + depth * 0.65).toFixed(2),
-          'stroke-linecap': 'round',
-        }),
-      });
-    }
-  };
-
-  addSegments(strand1Points, 'helix-strand-1');
-  addSegments(strand2Points, 'helix-strand-2');
-
-  // Strand nodes: larger and stronger in front, smaller and fainter in back
-  for (const p of [...strand1Points, ...strand2Points]) {
-    const depth = (p.z + 1) / 2;
-    const radius = 4.2 + depth * 5.2;
-    const opacity = 0.36 + depth * 0.64;
-
-    drawItems.push({
-      z: p.z,
-      node: createSvgEl('circle', {
-        cx: p.x.toFixed(1),
-        cy: p.y.toFixed(1),
-        r: radius.toFixed(2),
-        fill: p.strand === 1 ? 'url(#helix-strand-1)' : 'url(#helix-strand-2)',
-        'fill-opacity': opacity.toFixed(2),
-        stroke: '#ffffff',
-        'stroke-width': (0.8 + depth * 1).toFixed(2),
-        'stroke-opacity': (0.5 + depth * 0.4).toFixed(2),
-      }),
-    });
-  }
-
-  // Paint back-to-front so nearer nodes naturally overlap farther rungs and strands
-  drawItems.sort((a, b) => a.z - b.z);
-  for (const item of drawItems) {
-    svg.appendChild(item.node);
-  }
-
-  container.innerHTML = '';
-  container.appendChild(svg);
-}
-
 function initApp() {
   const seq1 = document.getElementById('seq1');
   const seq2 = document.getElementById('seq2');
@@ -557,7 +385,7 @@ function initApp() {
     return;
   }
 
-  renderHeroHelix();
+  initHeroPreview();
   initBackground();
 
   seq1.addEventListener('input', syncPreviewsAndBackground);

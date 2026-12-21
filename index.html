@@ -35,63 +35,11 @@
     <main>
       <section id="page-home" data-page="home">
         <div class="hero">
-          <svg class="hero-network" viewBox="0 0 1100 520" fill="none" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
-            <g stroke="var(--primary)" stroke-opacity="0.14" stroke-width="1.2">
-              <polygon points="120,80 175,112 175,176 120,208 65,176 65,112" />
-              <polygon points="175,176 230,208 230,272 175,304 120,272 120,208" />
-              <polygon points="860,60 925,98 925,172 860,210 795,172 795,98" />
-              <polygon points="925,172 990,210 990,284 925,322 860,284 860,210" />
-              <polygon points="795,172 860,210 860,284 795,322 730,284 730,210" />
-              <polygon points="860,284 925,322 925,396 860,434 795,396 795,322" />
-              <line x1="175" y1="112" x2="290" y2="75" />
-              <line x1="230" y1="272" x2="310" y2="340" />
-              <line x1="990" y1="210" x2="1065" y2="165" />
-              <line x1="730" y1="284" x2="650" y2="330" />
-              <line x1="795" y1="98" x2="710" y2="55" />
-            </g>
-            <g fill="var(--primary)" fill-opacity="0.2">
-              <circle cx="120" cy="80" r="3.5" />
-              <circle cx="175" cy="112" r="3.5" />
-              <circle cx="175" cy="176" r="4" />
-              <circle cx="120" cy="208" r="3" />
-              <circle cx="65" cy="176" r="3" />
-              <circle cx="65" cy="112" r="3" />
-              <circle cx="230" cy="208" r="3.5" />
-              <circle cx="230" cy="272" r="4" />
-              <circle cx="175" cy="304" r="3" />
-              <circle cx="120" cy="272" r="3" />
-              <circle cx="290" cy="75" r="3" />
-              <circle cx="310" cy="340" r="3" />
-              <circle cx="860" cy="60" r="3.5" />
-              <circle cx="925" cy="98" r="3" />
-              <circle cx="925" cy="172" r="4" />
-              <circle cx="860" cy="210" r="4.5" />
-              <circle cx="795" cy="172" r="3.5" />
-              <circle cx="795" cy="98" r="3.5" />
-              <circle cx="990" cy="210" r="3.5" />
-              <circle cx="990" cy="284" r="3" />
-              <circle cx="925" cy="322" r="4" />
-              <circle cx="860" cy="284" r="3.5" />
-              <circle cx="795" cy="322" r="3.5" />
-              <circle cx="730" cy="284" r="3" />
-              <circle cx="730" cy="210" r="3" />
-              <circle cx="925" cy="396" r="3" />
-              <circle cx="860" cy="434" r="3.5" />
-              <circle cx="795" cy="396" r="3" />
-              <circle cx="1065" cy="165" r="3" />
-              <circle cx="650" cy="330" r="3" />
-              <circle cx="710" cy="55" r="3" />
-            </g>
-          </svg>
-
           <div class="hero-copy">
             <h1 id="home-heading" tabindex="-1">
-              Explore the Power of <span class="text-accent">Sequence Alignment</span>
+              Sequence alignment, <span class="text-gradient">made visible</span>.
             </h1>
-            <p class="hero-subtitle">
-              Visualize global and local sequence alignment step by step — inspect scoring matrices,
-              color-coded bases, and glowing traceback paths right in your browser.
-            </p>
+            <p class="hero-subtitle">Watch the matrix fill and the optimal path emerge.</p>
             <a class="cta-btn" href="#analysis">
               <span>Start New Analysis</span>
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -101,76 +49,74 @@
             </a>
           </div>
 
-          <div id="helix-container" class="hero-visual" aria-hidden="true"></div>
+          <div class="hero-preview-column">
+            <div class="preview-glow" aria-hidden="true"></div>
+            <div
+              id="hero-preview-card"
+              class="preview-card"
+              role="img"
+              aria-label="Live animated Needleman-Wunsch scoring matrix preview comparing GATTACA and GATACA"
+            >
+              <div id="hero-preview-matrix"></div>
+            </div>
+            <p class="preview-caption">Live preview: GATTACA vs GATACA</p>
+          </div>
         </div>
 
-        <div class="features-grid">
-          <article class="feature-card">
-            <div class="feature-icon" aria-hidden="true">
-              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <div class="feature-tiles">
+          <div class="feature-tile">
+            <div class="tile-icon" aria-hidden="true">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                 <line x1="4" y1="7" x2="20" y2="7" />
                 <line x1="4" y1="12" x2="14" y2="12" />
                 <line x1="10" y1="17" x2="20" y2="17" />
                 <circle cx="17" cy="12" r="2" />
               </svg>
             </div>
-            <div class="feature-card-header">
-              <h2>Global and Local Alignment</h2>
-              <span class="badge badge-ready">Ready</span>
-            </div>
-            <p>Run Needleman-Wunsch global alignment with customizable match, mismatch, and gap scores.</p>
-            <p class="feature-note">Smith-Waterman local alignment is coming soon.</p>
-          </article>
+            <h2>Global alignment</h2>
+            <span class="badge badge-ready">Ready</span>
+          </div>
 
-          <article class="feature-card">
-            <div class="feature-icon" aria-hidden="true">
-              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <div class="feature-tile">
+            <div class="tile-icon" aria-hidden="true">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                 <rect x="3" y="3" width="18" height="18" rx="3" />
                 <line x1="9" y1="3" x2="9" y2="21" />
                 <line x1="15" y1="3" x2="15" y2="21" />
                 <line x1="3" y1="9" x2="21" y2="9" />
                 <line x1="3" y1="15" x2="21" y2="15" />
-                <polyline points="6 6 12 12 18 18" stroke="var(--primary)" stroke-width="2.4" />
+                <polyline points="6 6 12 12 18 18" stroke-width="2.4" />
               </svg>
             </div>
-            <div class="feature-card-header">
-              <h2>Interactive Visualization</h2>
-              <span class="badge badge-ready">Ready</span>
-            </div>
-            <p>Watch the scoring matrix fill in a diagonal wave and follow the glowing traceback path.</p>
-          </article>
+            <h2>Step-by-step matrix</h2>
+            <span class="badge badge-ready">Ready</span>
+          </div>
 
-          <article class="feature-card">
-            <div class="feature-icon" aria-hidden="true">
-              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <div class="feature-tile">
+            <div class="tile-icon" aria-hidden="true">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                 <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
                 <polyline points="14 2 14 8 20 8" />
                 <line x1="12" y1="18" x2="12" y2="12" />
                 <polyline points="9 15 12 12 15 15" />
               </svg>
             </div>
-            <div class="feature-card-header">
-              <h2>Multi-Format Support</h2>
-              <span class="badge badge-soon">Coming soon</span>
-            </div>
-            <p>Work with DNA, RNA, and protein sequences, plus direct FASTA file upload.</p>
-          </article>
+            <h2>FASTA and protein</h2>
+            <span class="badge badge-soon">Coming soon</span>
+          </div>
 
-          <article class="feature-card">
-            <div class="feature-icon" aria-hidden="true">
-              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <div class="feature-tile">
+            <div class="tile-icon" aria-hidden="true">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                 <line x1="18" y1="20" x2="18" y2="10" />
                 <line x1="12" y1="20" x2="12" y2="4" />
                 <line x1="6" y1="20" x2="6" y2="14" />
                 <line x1="3" y1="20" x2="21" y2="20" />
               </svg>
             </div>
-            <div class="feature-card-header">
-              <h2>Detailed Analysis</h2>
-              <span class="badge badge-soon">Coming soon</span>
-            </div>
-            <p>Inspect identity percentage, detailed alignment scores, and export your results.</p>
-          </article>
+            <h2>Reports and export</h2>
+            <span class="badge badge-soon">Coming soon</span>
+          </div>
         </div>
       </section>
 
