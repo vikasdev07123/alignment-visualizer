@@ -53,38 +53,145 @@ function renderPreview(textareaId, previewId) {
   }
 }
 
-function initPreviews() {
-  const seq1 = document.getElementById('seq1');
-  const seq2 = document.getElementById('seq2');
+function createBaseTile(char) {
+  const tile = document.createElement('span');
+  tile.classList.add('base');
+  tile.textContent = char;
+
+  if (VALID_BASES.has(char)) {
+    tile.classList.add(`base-${char}`);
+  } else {
+    tile.classList.add('base-invalid');
+  }
+
+  return tile;
+}
+
+function renderMatrix(seq1, seq2, matrix) {
+  const resultArea = document.getElementById('result-area');
+  if (!resultArea) {
+    return;
+  }
+
+  // Clear any previous result before drawing the new table.
+  resultArea.innerHTML = '';
+
+  const wrapper = document.createElement('div');
+  wrapper.className = 'matrix-wrapper';
+
+  const table = document.createElement('table');
+  table.className = 'matrix-table';
+
+  // Top header row: blank corner, blank gap column header, then each letter of seq2.
+  const thead = document.createElement('thead');
+  const headerRow = document.createElement('tr');
+  headerRow.appendChild(document.createElement('th'));
+  headerRow.appendChild(document.createElement('th'));
+
+  for (const char of seq2) {
+    const th = document.createElement('th');
+    th.appendChild(createBaseTile(char));
+    headerRow.appendChild(th);
+  }
+  thead.appendChild(headerRow);
+  table.appendChild(thead);
+
+  // Body rows: first row has a blank left header (gap row), then one row per letter of seq1.
+  const tbody = document.createElement('tbody');
+  for (let i = 0; i < matrix.length; i++) {
+    const row = document.createElement('tr');
+
+    const rowHeader = document.createElement('th');
+    if (i > 0) {
+      rowHeader.appendChild(createBaseTile(seq1[i - 1]));
+    }
+    row.appendChild(rowHeader);
+
+    for (let j = 0; j < matrix[i].length; j++) {
+      const td = document.createElement('td');
+      td.textContent = matrix[i][j];
+      row.appendChild(td);
+    }
+
+    tbody.appendChild(row);
+  }
+
+  table.appendChild(tbody);
+  wrapper.appendChild(table);
+  resultArea.appendChild(wrapper);
+}
+
+function showResultMessage(message, isError = false) {
+  const resultArea = document.getElementById('result-area');
+  if (!resultArea) {
+    return;
+  }
+
+  resultArea.innerHTML = '';
+  const p = document.createElement('p');
+  p.className = isError ? 'result-error' : 'result-message';
+  p.textContent = message;
+  resultArea.appendChild(p);
+}
+
+function handleAlignClick() {
+  const seq1Input = document.getElementById('seq1');
+  const seq2Input = document.getElementById('seq2');
+  const matchInput = document.getElementById('match');
+  const mismatchInput = document.getElementById('mismatch');
+  const gapInput = document.getElementById('gap');
+  const algorithmSelect = document.getElementById('algorithm');
+  const resultArea = document.getElementById('result-area');
+
+  if (!seq1Input || !seq2Input || !matchInput || !mismatchInput || !gapInput || !algorithmSelect || !resultArea) {
+    return;
+  }
+
+  const seq1 = cleanSequence(seq1Input.value);
+  const seq2 = cleanSequence(seq2Input.value);
+  const match = Number(matchInput.value);
+  const mismatch = Number(mismatchInput.value);
+  const gap = Number(gapInput.value);
+  const algorithm = algorithmSelect.value;
 
   if (!seq1 || !seq2) {
+    showResultMessage('Please enter both Sequence 1 and Sequence 2 before aligning.', true);
+    return;
+  }
+
+  if (algorithm === 'sw') {
+    showResultMessage('Smith-Waterman coming soon');
+    return;
+  }
+
+  const result = needlemanWunsch(seq1, seq2, match, mismatch, gap);
+  renderMatrix(seq1, seq2, result.matrix);
+
+  const scoreEl = document.createElement('p');
+  scoreEl.className = 'result-score';
+  scoreEl.textContent = `Final score: ${result.score}`;
+  resultArea.prepend(scoreEl);
+}
+
+function initApp() {
+  const seq1 = document.getElementById('seq1');
+  const seq2 = document.getElementById('seq2');
+  const alignBtn = document.getElementById('align-btn');
+
+  if (!seq1 || !seq2 || !alignBtn) {
     return;
   }
 
   seq1.addEventListener('input', () => renderPreview('seq1', 'preview1'));
   seq2.addEventListener('input', () => renderPreview('seq2', 'preview2'));
+  alignBtn.addEventListener('click', handleAlignClick);
 
   renderPreview('seq1', 'preview1');
   renderPreview('seq2', 'preview2');
 }
 
 if (document.readyState === 'loading') {
-  document.addEventListener('DOMContentLoaded', initPreviews);
+  document.addEventListener('DOMContentLoaded', initApp);
 } else {
-  initPreviews();
+  initApp();
 }
-
-// Temporary Phase 3 console checks (will be removed later)
-const result = needlemanWunsch('GATTACA', 'GCATGCT', 1, -1, -2);
-console.table(result.matrix);
-console.log('GATTACA vs GCATGCT score:', result.score);
-
-const test1 = needlemanWunsch('A', 'T', 1, -1, -2);
-const test1Passed =
-  JSON.stringify(test1.matrix) === JSON.stringify([[0, -2], [-2, -1]]) &&
-  test1.score === -1;
-console.log('Test 1 ("A" vs "T"):', test1, test1Passed ? 'PASS' : 'FAIL');
-
-const test2 = needlemanWunsch('GAT', 'GAT', 1, -1, -2);
-const test2Passed = test2.score === 3;
-console.log('Test 2 ("GAT" vs "GAT"):', test2, test2Passed ? 'PASS' : 'FAIL');

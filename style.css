@@ -257,6 +257,57 @@ select:focus {
   color: var(--text-muted);
 }
 
+.result-score {
+  margin: 0 0 1rem;
+  font-size: 1.05rem;
+  font-weight: 600;
+  color: var(--highlight-cyan);
+}
+
+.result-message {
+  margin: 0;
+  color: var(--text-muted);
+}
+
+.result-error {
+  margin: 0;
+  color: var(--base-T);
+  font-weight: 500;
+}
+
+.matrix-wrapper {
+  width: 100%;
+  overflow-x: auto;
+  padding-bottom: 0.25rem;
+}
+
+.matrix-table {
+  border-collapse: collapse;
+  margin: 0 auto;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+}
+
+.matrix-table th,
+.matrix-table td {
+  width: 2.75rem;
+  min-width: 2.75rem;
+  height: 2.75rem;
+  text-align: center;
+  vertical-align: middle;
+  border: 1px solid var(--border-subtle);
+  padding: 0.25rem;
+}
+
+.matrix-table th {
+  background-color: var(--bg-input);
+}
+
+.matrix-table td {
+  font-size: 0.92rem;
+  color: var(--text-main);
+  background-color: rgba(14, 23, 47, 0.45);
+}
+
 @media (max-width: 600px) {
   body {
     padding: 1.25rem 0.85rem 2rem;
