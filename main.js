@@ -58,13 +58,82 @@ function createBaseTile(char) {
   tile.classList.add('base');
   tile.textContent = char;
 
-  if (VALID_BASES.has(char)) {
+  if (char === '-') {
+    tile.classList.add('base-gap');
+  } else if (VALID_BASES.has(char)) {
     tile.classList.add(`base-${char}`);
   } else {
     tile.classList.add('base-invalid');
   }
 
   return tile;
+}
+
+function renderAlignment(alignedSeq1, alignedSeq2) {
+  const resultArea = document.getElementById('result-area');
+  if (!resultArea) {
+    return;
+  }
+
+  const container = document.createElement('div');
+  container.className = 'alignment-section';
+
+  const heading = document.createElement('h3');
+  heading.className = 'alignment-heading';
+  heading.textContent = 'Aligned Sequences';
+  container.appendChild(heading);
+
+  const wrapper = document.createElement('div');
+  wrapper.className = 'alignment-wrapper';
+
+  const row1 = document.createElement('div');
+  row1.className = 'alignment-row';
+
+  const matchRow = document.createElement('div');
+  matchRow.className = 'alignment-row';
+
+  const row2 = document.createElement('div');
+  row2.className = 'alignment-row';
+
+  let matches = 0;
+  let mismatches = 0;
+  let gaps = 0;
+
+  for (let i = 0; i < alignedSeq1.length; i++) {
+    const c1 = alignedSeq1[i];
+    const c2 = alignedSeq2[i];
+
+    row1.appendChild(createBaseTile(c1));
+    row2.appendChild(createBaseTile(c2));
+
+    const marker = document.createElement('span');
+    marker.className = 'match-marker';
+
+    if (c1 === '-' || c2 === '-') {
+      gaps += 1;
+      marker.textContent = ' ';
+    } else if (c1 === c2) {
+      matches += 1;
+      marker.textContent = '|';
+    } else {
+      mismatches += 1;
+      marker.textContent = ' ';
+    }
+
+    matchRow.appendChild(marker);
+  }
+
+  wrapper.appendChild(row1);
+  wrapper.appendChild(matchRow);
+  wrapper.appendChild(row2);
+  container.appendChild(wrapper);
+
+  const summary = document.createElement('p');
+  summary.className = 'alignment-summary';
+  summary.textContent = `Matches: ${matches} | Mismatches: ${mismatches} | Gaps: ${gaps}`;
+  container.appendChild(summary);
+
+  resultArea.appendChild(container);
 }
 
 function renderMatrix(seq1, seq2, matrix) {
@@ -166,6 +235,7 @@ function handleAlignClick() {
 
   const result = needlemanWunsch(seq1, seq2, match, mismatch, gap);
   renderMatrix(seq1, seq2, result.matrix);
+  renderAlignment(result.alignedSeq1, result.alignedSeq2);
 
   const scoreEl = document.createElement('p');
   scoreEl.className = 'result-score';

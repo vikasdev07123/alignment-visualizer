@@ -31,5 +31,50 @@ export function needlemanWunsch(seq1, seq2, match, mismatch, gap) {
   // 6. The final global alignment score is in the bottom-right cell.
   const score = matrix[rows - 1][cols - 1];
 
-  return { matrix, score };
+  // 7. Traceback: start at the bottom-right cell and walk back to (0, 0).
+  const aligned1Chars = [];
+  const aligned2Chars = [];
+  const path = [];
+
+  let i = seq1.length;
+  let j = seq2.length;
+
+  while (i > 0 || j > 0) {
+    // Record the cell we are currently visiting on the path.
+    path.push([i, j]);
+
+    const diagScore =
+      i > 0 && j > 0 ? (seq1[i - 1] === seq2[j - 1] ? match : mismatch) : null;
+
+    if (
+      i > 0 &&
+      j > 0 &&
+      matrix[i][j] === matrix[i - 1][j - 1] + diagScore
+    ) {
+      // Diagonal move: align seq1[i - 1] with seq2[j - 1] (match or mismatch).
+      aligned1Chars.push(seq1[i - 1]);
+      aligned2Chars.push(seq2[j - 1]);
+      i -= 1;
+      j -= 1;
+    } else if (i > 0 && matrix[i][j] === matrix[i - 1][j] + gap) {
+      // Up move: consume a letter from seq1 and place a gap ("-") in seq2.
+      aligned1Chars.push(seq1[i - 1]);
+      aligned2Chars.push('-');
+      i -= 1;
+    } else {
+      // Left move: place a gap ("-") in seq1 and consume a letter from seq2.
+      aligned1Chars.push('-');
+      aligned2Chars.push(seq2[j - 1]);
+      j -= 1;
+    }
+  }
+
+  // Include the top-left origin cell at the end of the traceback path.
+  path.push([0, 0]);
+
+  // Reverse the collected characters because we built them from end to start.
+  const alignedSeq1 = aligned1Chars.reverse().join('');
+  const alignedSeq2 = aligned2Chars.reverse().join('');
+
+  return { matrix, score, alignedSeq1, alignedSeq2, path };
 }
