@@ -69,7 +69,7 @@ function createBaseTile(char) {
   return tile;
 }
 
-function renderAlignment(alignedSeq1, alignedSeq2) {
+function renderAlignment(alignedSeq1, alignedSeq2, waveDelayMs = 1800) {
   const resultArea = document.getElementById('result-area');
   if (!resultArea) {
     return;
@@ -77,6 +77,7 @@ function renderAlignment(alignedSeq1, alignedSeq2) {
 
   const container = document.createElement('div');
   container.className = 'alignment-section';
+  container.style.animationDelay = `${waveDelayMs}ms`;
 
   const heading = document.createElement('h3');
   heading.className = 'alignment-heading';
@@ -179,6 +180,13 @@ function renderMatrix(seq1, seq2, matrix) {
     for (let j = 0; j < matrix[i].length; j++) {
       const td = document.createElement('td');
       td.textContent = matrix[i][j];
+      td.style.animationDelay = `${Math.min((i + j) * 40, 1500)}ms`;
+
+      if (i >= 1 && j >= 1 && seq1[i - 1] === seq2[j - 1]) {
+        td.classList.add('cell-match');
+        td.dataset.base = seq1[i - 1];
+      }
+
       row.appendChild(td);
     }
 
@@ -234,8 +242,9 @@ function handleAlignClick() {
   }
 
   const result = needlemanWunsch(seq1, seq2, match, mismatch, gap);
+  const maxWaveDelay = Math.min((seq1.length + seq2.length) * 40, 1500);
   renderMatrix(seq1, seq2, result.matrix);
-  renderAlignment(result.alignedSeq1, result.alignedSeq2);
+  renderAlignment(result.alignedSeq1, result.alignedSeq2, maxWaveDelay + 300);
 
   const scoreEl = document.createElement('p');
   scoreEl.className = 'result-score';
