@@ -2,6 +2,42 @@ import { needlemanWunsch } from './alignment.js';
 import { initBackground, updateBackground, pulseBackground } from './background.js';
 
 const VALID_BASES = new Set(['A', 'T', 'G', 'C', 'U']);
+const previousPreviewLengths = new Map();
+
+function countUp(element, target, duration = 800) {
+  if (!element) {
+    return;
+  }
+
+  const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if (reducedMotion || duration <= 0 || target === 0) {
+    element.textContent = String(target);
+    return;
+  }
+
+  const startTime = performance.now();
+
+  function step(now) {
+    if (!element.isConnected) {
+      return;
+    }
+
+    const elapsed = now - startTime;
+    const progress = Math.min(elapsed / duration, 1);
+    // Cubic ease-out: moves quickly at first, slows gently near the end.
+    const eased = 1 - Math.pow(1 - progress, 3);
+    const current = Math.round(target * eased);
+
+    element.textContent = String(progress < 1 ? current : target);
+
+    if (progress < 1) {
+      requestAnimationFrame(step);
+    }
+  }
+
+  element.textContent = '0';
+  requestAnimationFrame(step);
+}
 
 function cleanSequence(text) {
   return text.replace(/\s+/g, '').toUpperCase();
@@ -16,11 +52,13 @@ function renderPreview(textareaId, previewId) {
   }
 
   const cleaned = cleanSequence(textarea.value);
+  const prevLength = previousPreviewLengths.get(previewId) ?? 0;
   preview.innerHTML = '';
 
   const invalidChars = [];
 
-  for (const char of cleaned) {
+  for (let i = 0; i < cleaned.length; i++) {
+    const char = cleaned[i];
     const tile = document.createElement('span');
     tile.classList.add('base');
     tile.textContent = char;
@@ -34,8 +72,14 @@ function renderPreview(textareaId, previewId) {
       }
     }
 
+    if (i >= prevLength) {
+      tile.classList.add('tile-pop');
+    }
+
     preview.appendChild(tile);
   }
+
+  previousPreviewLengths.set(previewId, cleaned.length);
 
   const warningId = `${previewId}-warning`;
   let warning = document.getElementById(warningId);
@@ -271,8 +315,13 @@ function handleAlignClick() {
 
   const scoreEl = document.createElement('p');
   scoreEl.className = 'result-score';
-  scoreEl.textContent = `Final score: ${result.score}`;
+  scoreEl.append('Final score: ');
+
+  const scoreValue = document.createElement('span');
+  scoreEl.appendChild(scoreValue);
   resultArea.prepend(scoreEl);
+
+  countUp(scoreValue, result.score, 800);
 }
 
 function syncPreviewsAndBackground() {
