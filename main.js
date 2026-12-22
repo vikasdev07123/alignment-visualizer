@@ -252,6 +252,71 @@ async function copyAlignmentText(alignedSeq1, alignedSeq2) {
   }
 }
 
+function computeAlignmentStats(alignedSeq1, alignedSeq2) {
+  let matches = 0;
+  let mismatches = 0;
+  let gaps = 0;
+  const length = alignedSeq1.length;
+
+  for (let i = 0; i < length; i++) {
+    const c1 = alignedSeq1[i];
+    const c2 = alignedSeq2[i];
+
+    if (c1 === '-' || c2 === '-') {
+      gaps += 1;
+    } else if (c1 === c2) {
+      matches += 1;
+    } else {
+      mismatches += 1;
+    }
+  }
+
+  const identity = length > 0 ? ((matches / length) * 100).toFixed(1) : '0.0';
+  return { matches, mismatches, gaps, length, identity };
+}
+
+function renderStatCards(score, stats) {
+  const grid = document.createElement('div');
+  grid.className = 'stats-grid';
+  grid.setAttribute('aria-label', 'Alignment summary statistics');
+
+  const items = [
+    { label: 'Score', value: score, isOdometer: true },
+    { label: 'Identity', value: `${stats.identity}%` },
+    { label: 'Length', value: String(stats.length) },
+    { label: 'Matches', value: String(stats.matches) },
+    { label: 'Mismatches', value: String(stats.mismatches) },
+    { label: 'Gaps', value: String(stats.gaps) },
+  ];
+
+  let scoreValueEl = null;
+
+  items.forEach((item, index) => {
+    const card = document.createElement('div');
+    card.className = 'stat-card';
+    card.style.animationDelay = `${index * 50}ms`;
+
+    const labelEl = document.createElement('span');
+    labelEl.className = 'stat-label';
+    labelEl.textContent = item.label;
+
+    const valueEl = document.createElement('span');
+    valueEl.className = item.isOdometer ? 'stat-value stat-value-accent' : 'stat-value';
+
+    if (item.isOdometer) {
+      scoreValueEl = valueEl;
+    } else {
+      valueEl.textContent = item.value;
+    }
+
+    card.appendChild(labelEl);
+    card.appendChild(valueEl);
+    grid.appendChild(card);
+  });
+
+  return { grid, scoreValueEl };
+}
+
 function renderAlignment(
   alignedSeq1,
   alignedSeq2,
@@ -343,11 +408,6 @@ function renderAlignment(
   wrapper.appendChild(matchRow);
   wrapper.appendChild(row2);
   container.appendChild(wrapper);
-
-  const summary = document.createElement('p');
-  summary.className = 'alignment-summary';
-  summary.textContent = `Matches: ${matches} | Mismatches: ${mismatches} | Gaps: ${gaps}`;
-  container.appendChild(summary);
 
   if (positionsText) {
     const posEl = document.createElement('p');
@@ -583,15 +643,13 @@ function handleAlignClick() {
     pulseBackground(matchedBases);
   }
 
-  const scoreEl = document.createElement('p');
-  scoreEl.className = 'result-score';
-  scoreEl.append('Final score: ');
+  const stats = computeAlignmentStats(result.alignedSeq1, result.alignedSeq2);
+  const { grid: statsGrid, scoreValueEl } = renderStatCards(result.score, stats);
+  resultArea.prepend(statsGrid);
 
-  const scoreValue = document.createElement('span');
-  scoreEl.appendChild(scoreValue);
-  resultArea.prepend(scoreEl);
-
-  renderOdometer(scoreValue, result.score);
+  if (scoreValueEl) {
+    renderOdometer(scoreValueEl, result.score);
+  }
 }
 
 function syncPreviewsAndBackground() {
