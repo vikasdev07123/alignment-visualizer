@@ -72,12 +72,17 @@ Entries are listed oldest first from `git log --oneline --reverse`:
     - Replaced `countUp` with `renderOdometer(container, value)` using vertical `0–9` digit strips rolled via `translateY(-N * 1em)` with right-to-left `80ms` stagger (supports negative and multi-digit scores, hidden from screen readers with `.sr-only` final text); added left-to-right text-decode scrambling (`A/T/G/C` every `50ms`, locked within ~`1.2s`) on the **Aligned Sequences** tiles after the path glow finishes, clearing all timers on re-align; hid the empty `#result-area` card until the first click; and added reduced-motion instant states.
     - How to check it: Open **New Analysis** — confirm there is no empty white card below the **Algorithm** card before clicking **Align**. Enter `GATTACA` and `GCATGCT` (or values producing negative/multi-digit scores like `GATTACA` vs `GATTACA` = `7` or longer sequences) and click **Align**: the Final Score should roll smoothly like a mechanical odometer from right to left, and after the traceback glow finishes, the aligned sequence tiles should scramble from gray and lock into their real colored bases left to right. Click **Align** twice quickly to verify timers never overlap.
 
+17. **Phase 10: toast stack and checkmark draw**
+    - Created `toast.js` exporting `showToast({ type, title, message, duration = 4000 })` with a bottom-right (bottom-center on mobile) notification stack capped at `3` toasts, collapsed depth stacking (`--index` / `transform` / `opacity`), hover/focus expansion with timer pause, slide-up enter / slide-right exit transitions, `role="alert"` for errors, `pathLength="1"` SVG circle/checkmark/X draw animations, and reduced-motion instant icons. Triggered a success toast after alignment decode finishes and added a **Copy alignment** button with clipboard API + fallback.
+    - How to check it: Run an alignment on **New Analysis** — after the decoded sequences finish locking, a white toast with a self-drawing green circle + checkmark pops up at the bottom-right showing the real score, matches, mismatches, and gaps. Click **Copy alignment** 2–3 times quickly to see the toasts stack behind each other (max 3), hover over the stack to fan them out and pause auto-dismiss, and press `×` to slide one out.
+
 ## Files
 
 - `index.html` — Page structure and semantic markup: background canvas, header, sequence textareas with preview divs and legend, scoring inputs, algorithm dropdown, **Align** button, empty `#result-area`, and links to `style.css` and `/main.js`.
 - `style.css` — All visual styling and CSS animations: `:root` dark navy theme and base color variables, card/grid/flex layout, mobile breakpoint (`600px`), `.base` tiles, matrix table styles, match-cell `color-mix()` tints, `cell-pop` / `path-glow` / `card-in` / `tile-pop` / `fade-in` keyframes, button micro-interactions, and `prefers-reduced-motion` rules.
 - `main.js` — UI controller: sequence cleaning, incremental color-coded previews, invalid-character warnings, background syncing, hash router (`#home` / `#analysis`), **Align** click handler, matrix and alignment DOM rendering, path glow class assignment, and `countUp` score animation.
 - `preview.js` — Home hero live matrix preview module: computes `needlemanWunsch('GATTACA', 'GATACA', 1, -1, -2)`, loops wave → path glow → hold → fade-out, and pauses when hidden, off-screen (`IntersectionObserver`), or when `prefers-reduced-motion` is enabled.
+- `toast.js` — Toast notification stack module: exports `showToast({ type, title, message, duration })` with max-3 collapsed/expanded stacking, hover/focus timer pause, `aria-live` / `role="alert"` accessibility, and `pathLength="1"` SVG draw icons.
 - `alignment.js` — Alignment algorithm module: exports `needlemanWunsch(seq1, seq2, match, mismatch, gap)` returning `{ matrix, score, alignedSeq1, alignedSeq2, path }`.
 - `background.js` — Ambient canvas animation module: exports `initBackground()`, `updateBackground(seq1, seq2)`, and `pulseBackground(bases)` using CSS variable colors, `requestAnimationFrame`, `devicePixelRatio` cap, `document.hidden` pause, and reduced-motion support.
 - `package.json` / `package-lock.json` — Vite project configuration and locked dev dependency (`vite`).
@@ -103,9 +108,9 @@ Tracking the 10 transitions from the reel:
 3. **Text decode** — aligned result — **done**
 4. **Drag lift** — recent analyses — *planned*
 5. **Avatar fan-out** — skipped (no avatars)
-6. **Toast stack** — messages — *planned*
+6. **Toast stack** — messages — **done**
 7. **Swipe actions** — recent analyses — *planned*
-8. **Checkmark draw** — success toast — *planned*
+8. **Checkmark draw** — success toast — **done**
 9. **Carousel depth** — sample library — *planned*
 10. **Delete collapse** — recent analyses — *planned*
 

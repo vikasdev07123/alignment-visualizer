@@ -1,6 +1,7 @@
 import { needlemanWunsch } from './alignment.js';
 import { initBackground, updateBackground, pulseBackground } from './background.js';
 import { initHeroPreview } from './preview.js';
+import { showToast } from './toast.js';
 
 const VALID_BASES = new Set(['A', 'T', 'G', 'C', 'U']);
 const SCRAMBLE_CHARS = ['A', 'T', 'G', 'C'];
@@ -205,7 +206,53 @@ function createBaseTile(char) {
   return tile;
 }
 
-function renderAlignment(alignedSeq1, alignedSeq2, waveDelayMs = 1800) {
+async function copyAlignmentText(alignedSeq1, alignedSeq2) {
+  const text = `${alignedSeq1}\n${alignedSeq2}`;
+
+  if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+    try {
+      await navigator.clipboard.writeText(text);
+      showToast({
+        type: 'success',
+        title: 'Copied to clipboard',
+        message: 'Aligned sequences copied as two lines.',
+      });
+      return;
+    } catch {
+      // Fall through to legacy textarea fallback below.
+    }
+  }
+
+  try {
+    const temp = document.createElement('textarea');
+    temp.value = text;
+    temp.setAttribute('readonly', '');
+    temp.style.position = 'fixed';
+    temp.style.left = '-9999px';
+    document.body.appendChild(temp);
+    temp.select();
+    const ok = document.execCommand('copy');
+    temp.remove();
+
+    if (ok) {
+      showToast({
+        type: 'success',
+        title: 'Copied to clipboard',
+        message: 'Aligned sequences copied as two lines.',
+      });
+    } else {
+      throw new Error('execCommand copy returned false');
+    }
+  } catch {
+    showToast({
+      type: 'error',
+      title: 'Copy failed',
+      message: 'Could not copy the alignment to your clipboard.',
+    });
+  }
+}
+
+function renderAlignment(alignedSeq1, alignedSeq2, waveDelayMs = 1800, onRevealComplete = null) {
   const resultArea = document.getElementById('result-area');
   if (!resultArea) {
     return;
@@ -296,48 +343,68 @@ function renderAlignment(alignedSeq1, alignedSeq2, waveDelayMs = 1800) {
   summary.textContent = `Matches: ${matches} | Mismatches: ${mismatches} | Gaps: ${gaps}`;
   container.appendChild(summary);
 
+  const actions = document.createElement('div');
+  actions.className = 'alignment-actions';
+
+  const copyBtn = document.createElement('button');
+  copyBtn.type = 'button';
+  copyBtn.className = 'secondary-btn';
+  copyBtn.textContent = 'Copy alignment';
+  copyBtn.addEventListener('click', () => copyAlignmentText(alignedSeq1, alignedSeq2));
+
+  actions.appendChild(copyBtn);
+  container.appendChild(actions);
+
   resultArea.appendChild(container);
 
-  if (!reducedMotion && columns.length > 0) {
-    const stepMs = Math.min(60, 1000 / Math.max(columns.length, 1));
-    const initialScrambleMs = 200;
+  if (reducedMotion || columns.length === 0) {
+    if (typeof onRevealComplete === 'function') {
+      onRevealComplete({ matches, mismatches, gaps });
+    }
+    return;
+  }
 
-    trackTimeout(() => {
+  const stepMs = Math.min(60, 1000 / Math.max(columns.length, 1));
+  const initialScrambleMs = 200;
+
+  trackTimeout(() => {
+    if (!container.isConnected) {
+      return;
+    }
+
+    const scrambleEntry = trackInterval(() => {
       if (!container.isConnected) {
+        clearDecodeTimers();
         return;
       }
+      for (const col of columns) {
+        if (!col.locked) {
+          col.tile1.textContent = randomBaseChar();
+          col.tile2.textContent = randomBaseChar();
+        }
+      }
+    }, 50);
 
-      const scrambleEntry = trackInterval(() => {
+    columns.forEach((col, index) => {
+      trackTimeout(() => {
         if (!container.isConnected) {
-          clearDecodeTimers();
           return;
         }
-        for (const col of columns) {
-          if (!col.locked) {
-            col.tile1.textContent = randomBaseChar();
-            col.tile2.textContent = randomBaseChar();
+        col.locked = true;
+        applyBaseStyle(col.tile1, col.c1);
+        applyBaseStyle(col.tile2, col.c2);
+        col.marker.textContent = col.isMatch ? '|' : ' ';
+
+        if (index === columns.length - 1) {
+          clearInterval(scrambleEntry.id);
+          decodeTimers = decodeTimers.filter((t) => t !== scrambleEntry);
+          if (typeof onRevealComplete === 'function') {
+            onRevealComplete({ matches, mismatches, gaps });
           }
         }
-      }, 50);
-
-      columns.forEach((col, index) => {
-        trackTimeout(() => {
-          if (!container.isConnected) {
-            return;
-          }
-          col.locked = true;
-          applyBaseStyle(col.tile1, col.c1);
-          applyBaseStyle(col.tile2, col.c2);
-          col.marker.textContent = col.isMatch ? '|' : ' ';
-
-          if (index === columns.length - 1) {
-            clearInterval(scrambleEntry.id);
-            decodeTimers = decodeTimers.filter((t) => t !== scrambleEntry);
-          }
-        }, initialScrambleMs + index * stepMs);
-      });
-    }, waveDelayMs);
-  }
+      }, initialScrambleMs + index * stepMs);
+    });
+  }, waveDelayMs);
 }
 
 function renderMatrix(seq1, seq2, matrix) {
@@ -465,7 +532,18 @@ function handleAlignClick() {
     }
   });
 
-  renderAlignment(result.alignedSeq1, result.alignedSeq2, alignmentDelay);
+  renderAlignment(
+    result.alignedSeq1,
+    result.alignedSeq2,
+    alignmentDelay,
+    ({ matches, mismatches, gaps }) => {
+      showToast({
+        type: 'success',
+        title: 'Alignment complete',
+        message: `Score ${result.score}, ${matches} matches, ${mismatches} mismatches, ${gaps} gaps`,
+      });
+    }
+  );
 
   const matchCells = resultArea.querySelectorAll('.matrix-table td.cell-match[data-base]');
   const matchedBases = [...new Set([...matchCells].map((cell) => cell.dataset.base))];
