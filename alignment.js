@@ -170,3 +170,94 @@ export function smithWaterman(seq1, seq2, match, mismatch, gap) {
     endCell,
   };
 }
+
+export function explainCell(result, seq1, seq2, row, col, match, mismatch, gap, mode = 'global') {
+  const isLocal = mode === 'local';
+  const matrix = result.matrix;
+  const best = matrix[row][col];
+
+  // Initialization cells on row 0 or column 0 have no diagonal/up/left three-way choice.
+  if (row === 0 || col === 0) {
+    let reason;
+    if (row === 0 && col === 0) {
+      reason = 'Origin cell (0, 0) starts at 0.';
+    } else if (isLocal) {
+      reason = `Boundary cell (${row}, ${col}) starts at 0 in local alignment.`;
+    } else {
+      const gapCount = Math.max(row, col);
+      reason = `Boundary cell (${row}, ${col}) holds ${gapCount} leading gap(s): ${gapCount} × (${gap}) = ${best}.`;
+    }
+
+    return {
+      type: 'init',
+      row,
+      col,
+      best,
+      mode: isLocal ? 'local' : 'global',
+      reason,
+    };
+  }
+
+  const char1 = seq1[row - 1];
+  const char2 = seq2[col - 1];
+  const isMatch = char1 === char2;
+  const diagDelta = isMatch ? match : mismatch;
+
+  const diagSource = matrix[row - 1][col - 1];
+  const upSource = matrix[row - 1][col];
+  const leftSource = matrix[row][col - 1];
+
+  const candidates = {
+    diagonal: {
+      from: [row - 1, col - 1],
+      sourceValue: diagSource,
+      delta: diagDelta,
+      value: diagSource + diagDelta,
+    },
+    up: {
+      from: [row - 1, col],
+      sourceValue: upSource,
+      delta: gap,
+      value: upSource + gap,
+    },
+    left: {
+      from: [row, col - 1],
+      sourceValue: leftSource,
+      delta: gap,
+      value: leftSource + gap,
+    },
+  };
+
+  // Same tie-breaking priority as traceback: diagonal, then up, then left; "zero" only if 0 wins in local mode.
+  let chosen;
+  if (candidates.diagonal.value === best) {
+    chosen = 'diagonal';
+  } else if (candidates.up.value === best) {
+    chosen = 'up';
+  } else if (candidates.left.value === best) {
+    chosen = 'left';
+  } else if (isLocal && best === 0) {
+    chosen = 'zero';
+  } else {
+    chosen = 'diagonal';
+  }
+
+  const explanation = {
+    type: 'cell',
+    row,
+    col,
+    char1,
+    char2,
+    isMatch,
+    candidates,
+    best,
+    chosen,
+    mode: isLocal ? 'local' : 'global',
+  };
+
+  if (isLocal) {
+    explanation.zero = 0;
+  }
+
+  return explanation;
+}
