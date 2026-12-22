@@ -774,6 +774,87 @@ function handleThemeToggle() {
   });
 }
 
+const EXAMPLES = {
+  identical: {
+    label: 'Identical',
+    seq1: 'GATTACA',
+    seq2: 'GATTACA',
+    algorithm: 'nw',
+    match: 1,
+    mismatch: -1,
+    gap: -2,
+  },
+  'one-gap': {
+    label: 'One gap',
+    seq1: 'GATTACA',
+    seq2: 'GATACA',
+    algorithm: 'nw',
+    match: 1,
+    mismatch: -1,
+    gap: -2,
+  },
+  mismatches: {
+    label: 'Mismatches',
+    seq1: 'GATTACA',
+    seq2: 'GCATGCT',
+    algorithm: 'nw',
+    match: 1,
+    mismatch: -1,
+    gap: -2,
+  },
+  'local-match': {
+    label: 'Local hidden match',
+    seq1: 'TGTTACGG',
+    seq2: 'GGTTGACTA',
+    algorithm: 'sw',
+    match: 3,
+    mismatch: -3,
+    gap: -2,
+  },
+  'rna-pair': {
+    label: 'RNA pair',
+    seq1: 'GAUUACA',
+    seq2: 'GAUACA',
+    algorithm: 'nw',
+    match: 1,
+    mismatch: -1,
+    gap: -2,
+  },
+};
+
+function loadExample(key) {
+  const example = EXAMPLES[key];
+  if (!example) {
+    return;
+  }
+
+  const seq1Input = document.getElementById('seq1');
+  const seq2Input = document.getElementById('seq2');
+  const matchInput = document.getElementById('match');
+  const mismatchInput = document.getElementById('mismatch');
+  const gapInput = document.getElementById('gap');
+  const algorithmSelect = document.getElementById('algorithm');
+
+  if (!seq1Input || !seq2Input || !matchInput || !mismatchInput || !gapInput || !algorithmSelect) {
+    return;
+  }
+
+  seq1Input.value = example.seq1;
+  seq2Input.value = example.seq2;
+  matchInput.value = String(example.match);
+  mismatchInput.value = String(example.mismatch);
+  gapInput.value = String(example.gap);
+  algorithmSelect.value = example.algorithm;
+
+  syncPreviewsAndBackground();
+
+  showToast({
+    type: 'info',
+    title: 'Example loaded',
+    message: `${example.label}: ${example.seq1} vs ${example.seq2}`,
+  });
+}
+
 function initApp() {
   const seq1 = document.getElementById('seq1');
   const seq2 = document.getElementById('seq2');
@@ -796,6 +877,11 @@ function initApp() {
   seq2.addEventListener('input', syncPreviewsAndBackground);
   alignBtn.addEventListener('click', handleAlignClick);
   window.addEventListener('hashchange', () => navigateToRoute(true));
+
+  const chips = document.querySelectorAll('.example-chip[data-example]');
+  for (const chip of chips) {
+    chip.addEventListener('click', () => loadExample(chip.dataset.example));
+  }
 
   navigateToRoute(false);
   syncPreviewsAndBackground();

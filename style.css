@@ -659,6 +659,50 @@ main {
   letter-spacing: -0.01em;
 }
 
+.example-chips {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.45rem;
+  margin-bottom: 1rem;
+}
+
+.chips-label {
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: var(--text-muted);
+  margin-right: 0.15rem;
+}
+
+.example-chip {
+  padding: 0.34rem 0.78rem;
+  border-radius: 999px;
+  border: 1px solid var(--border-subtle);
+  background-color: var(--bg-raised);
+  color: var(--text-main);
+  font-family: inherit;
+  font-size: 0.82rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 150ms ease, border-color 150ms ease, color 150ms ease, transform 150ms ease;
+}
+
+.example-chip:hover {
+  background-color: var(--primary-soft);
+  border-color: color-mix(in srgb, var(--primary) 42%, var(--border-subtle));
+  color: var(--primary-text);
+  transform: translateY(1px);
+}
+
+.example-chip:active {
+  transform: scale(0.96);
+}
+
+.example-chip:focus-visible {
+  outline: 2px solid var(--primary-text);
+  outline-offset: 2px;
+}
+
 .sequence-grid {
   display: grid;
   grid-template-columns: repeat(2, 1fr);
@@ -1464,6 +1508,9 @@ select:focus {
   .secondary-btn,
   .secondary-btn:hover,
   .secondary-btn:active,
+  .example-chip,
+  .example-chip:hover,
+  .example-chip:active,
   .toast-close,
   .nav-links a {
     transition: none;
