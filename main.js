@@ -613,13 +613,90 @@ function navigateToRoute(moveFocus = false) {
   }
 }
 
+function getCurrentTheme() {
+  return document.documentElement.getAttribute('data-theme') === 'dark' ? 'dark' : 'light';
+}
+
+function syncThemeUI(theme) {
+  const toggleBtn = document.getElementById('theme-toggle');
+  if (toggleBtn) {
+    const label = theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme';
+    toggleBtn.setAttribute('aria-label', label);
+    toggleBtn.setAttribute('aria-pressed', String(theme === 'dark'));
+  }
+
+  const meta = document.querySelector('meta[name="theme-color"]');
+  if (meta) {
+    meta.setAttribute('content', theme === 'dark' ? '#0B1220' : '#eaf2ff');
+  }
+}
+
+function applyTheme(theme) {
+  document.documentElement.setAttribute('data-theme', theme);
+  syncThemeUI(theme);
+
+  try {
+    localStorage.setItem('theme', theme);
+  } catch {
+    // Ignore storage errors (e.g. private browsing restrictions).
+  }
+
+  window.dispatchEvent(new CustomEvent('themechange', { detail: { theme } }));
+}
+
+function handleThemeToggle() {
+  const current = getCurrentTheme();
+  const next = current === 'dark' ? 'light' : 'dark';
+  const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const toggleBtn = document.getElementById('theme-toggle');
+
+  if (!document.startViewTransition || reducedMotion || !toggleBtn) {
+    applyTheme(next);
+    return;
+  }
+
+  const rect = toggleBtn.getBoundingClientRect();
+  const x = rect.left + rect.width / 2;
+  const y = rect.top + rect.height / 2;
+  const maxRadius = Math.hypot(
+    Math.max(x, window.innerWidth - x),
+    Math.max(y, window.innerHeight - y)
+  );
+
+  const transition = document.startViewTransition(() => {
+    applyTheme(next);
+  });
+
+  transition.ready.then(() => {
+    document.documentElement.animate(
+      {
+        clipPath: [
+          `circle(0px at ${x}px ${y}px)`,
+          `circle(${maxRadius}px at ${x}px ${y}px)`,
+        ],
+      },
+      {
+        duration: 600,
+        easing: 'cubic-bezier(0.4, 0, 0.2, 1)',
+        pseudoElement: '::view-transition-new(root)',
+      }
+    );
+  });
+}
+
 function initApp() {
   const seq1 = document.getElementById('seq1');
   const seq2 = document.getElementById('seq2');
   const alignBtn = document.getElementById('align-btn');
+  const themeToggle = document.getElementById('theme-toggle');
 
   if (!seq1 || !seq2 || !alignBtn) {
     return;
+  }
+
+  syncThemeUI(getCurrentTheme());
+  if (themeToggle) {
+    themeToggle.addEventListener('click', handleThemeToggle);
   }
 
   initHeroPreview();

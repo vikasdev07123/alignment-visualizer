@@ -1,10 +1,11 @@
 const AMBIENT_COUNT = 20;
 const MAX_TOTAL_ORBS = 120;
 const MAX_SEQ_ORBS = MAX_TOTAL_ORBS - AMBIENT_COUNT;
-const MAX_OPACITY = 0.22;
 const PULSE_DURATION_MS = 1000;
 const VALID_BASES = new Set(['A', 'T', 'G', 'C', 'U']);
 
+let maxOpacity = 0.22;
+let blendMode = 'source-over';
 let canvas = null;
 let ctx = null;
 let width = 0;
@@ -21,6 +22,10 @@ const activePulses = new Map();
 function readPaletteFromCSS() {
   const styles = getComputedStyle(document.documentElement);
   const read = (varName) => styles.getPropertyValue(varName).trim();
+  const isDark = document.documentElement.getAttribute('data-theme') === 'dark';
+
+  blendMode = isDark ? 'lighter' : 'source-over';
+  maxOpacity = isDark ? 0.35 : 0.22;
 
   palette = {
     A: read('--base-A'),
@@ -33,6 +38,40 @@ function readPaletteFromCSS() {
   };
 }
 
+function handleThemeChange() {
+  if (!ctx) {
+    return;
+  }
+
+  readPaletteFromCSS();
+  const isDark = document.documentElement.getAttribute('data-theme') === 'dark';
+
+  for (const orb of ambientOrbs) {
+    orb.color = palette.ambient;
+    orb.targetAlpha = isDark ? randomBetween(0.06, 0.11) : randomBetween(0.04, 0.07);
+    if (reducedMotionQuery?.matches) {
+      orb.alpha = orb.targetAlpha;
+    }
+  }
+
+  for (const orb of sequenceOrbs) {
+    if (orb.base && palette[orb.base]) {
+      orb.color = palette[orb.base];
+    }
+    if (!orb.exiting) {
+      orb.targetAlpha = isDark ? randomBetween(0.16, 0.25) : randomBetween(0.1, 0.16);
+      if (reducedMotionQuery?.matches) {
+        orb.alpha = orb.targetAlpha;
+      }
+    }
+  }
+
+  // Redraw statically if reduced motion is active; otherwise the running loop picks up the new palette.
+  if (reducedMotionQuery?.matches) {
+    drawFrame(performance.now());
+  }
+}
+
 function randomBetween(min, max) {
   return min + Math.random() * (max - min);
 }
@@ -41,7 +80,14 @@ function createOrb(base, color, isAmbient = false) {
   const radius = isAmbient ? randomBetween(70, 140) : randomBetween(55, 115);
   const speed = isAmbient ? randomBetween(8, 18) : randomBetween(14, 34);
   const angle = Math.random() * Math.PI * 2;
-  const targetAlpha = isAmbient ? randomBetween(0.04, 0.07) : randomBetween(0.1, 0.16);
+  const isDark = document.documentElement.getAttribute('data-theme') === 'dark';
+  const targetAlpha = isAmbient
+    ? isDark
+      ? randomBetween(0.06, 0.11)
+      : randomBetween(0.04, 0.07)
+    : isDark
+      ? randomBetween(0.16, 0.25)
+      : randomBetween(0.1, 0.16);
 
   return {
     base,
@@ -167,7 +213,7 @@ function drawFrame(now) {
 
     const pulse = reducedMotionQuery?.matches ? 0 : getPulseFactor(orb.base, now);
     const drawRadius = orb.radius * (1 + pulse * 0.4);
-    const drawAlpha = Math.min(orb.alpha + pulse * 0.08, MAX_OPACITY);
+    const drawAlpha = Math.min(orb.alpha + pulse * (blendMode === 'lighter' ? 0.14 : 0.08), maxOpacity);
 
     const gradient = ctx.createRadialGradient(
       orb.x,
@@ -181,8 +227,8 @@ function drawFrame(now) {
     gradient.addColorStop(1, 'transparent');
 
     ctx.save();
-    // Normal blending ("source-over") keeps orbs softly tinted on a light background.
-    ctx.globalCompositeOperation = 'source-over';
+    // Additive ("lighter") in dark mode for soft glow, normal ("source-over") in light mode.
+    ctx.globalCompositeOperation = blendMode;
     ctx.globalAlpha = drawAlpha;
     ctx.fillStyle = gradient;
     ctx.beginPath();
@@ -270,6 +316,7 @@ export function initBackground() {
   }
 
   window.addEventListener('resize', resizeCanvas);
+  window.addEventListener('themechange', handleThemeChange);
   document.addEventListener('visibilitychange', handleVisibilityChange);
   reducedMotionQuery.addEventListener('change', handleReducedMotionChange);
 

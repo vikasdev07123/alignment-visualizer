@@ -76,6 +76,10 @@ Entries are listed oldest first from `git log --oneline --reverse`:
     - Created `toast.js` exporting `showToast({ type, title, message, duration = 4000 })` with a bottom-right (bottom-center on mobile) notification stack capped at `3` toasts, collapsed depth stacking (`--index` / `transform` / `opacity`), hover/focus expansion with timer pause, slide-up enter / slide-right exit transitions, `role="alert"` for errors, `pathLength="1"` SVG circle/checkmark/X draw animations, and reduced-motion instant icons. Triggered a success toast after alignment decode finishes and added a **Copy alignment** button with clipboard API + fallback.
     - How to check it: Run an alignment on **New Analysis** — after the decoded sequences finish locking, a white toast with a self-drawing green circle + checkmark pops up at the bottom-right showing the real score, matches, mismatches, and gaps. Click **Copy alignment** 2–3 times quickly to see the toasts stack behind each other (max 3), hover over the stack to fan them out and pause auto-dismiss, and press `×` to slide one out.
 
+18. **Phase 11: theme toggle with dark mode wipe**
+    - Rebuilt `:root[data-theme="dark"]` with a refined navy palette (`#0B1220` / `#111A2E` / `#16223A` / `#4F7DF3` with AA-contrast `#081020` button text and `#6B93FF` accent text, translucent base tints, cyan traceback glow, and `color-scheme: dark`), eliminated hardcoded light colors across every component, added a pre-paint inline `<head>` script in `index.html` to prevent theme flash (persisted in `localStorage` with `prefers-color-scheme` fallback), added a sun/moon toggle button with View Transitions circular `clip-path` wipe from the button center, and updated `background.js` to listen for `themechange` and switch between additive (`lighter`, max `0.35`) in dark and normal (`source-over`, max `0.22`) in light without restarting the loop.
+    - How to check it: Click the moon icon in the top-right nav bar — a smooth circular wipe should expand from the button across the entire page into dark mode (with the icon rotating/scaling to a sun). Check both **Home** and **New Analysis** (live preview card, matrix, match cells, path glow, odometer, aligned tiles, inputs, toasts, and ambient canvas orbs), then refresh the page to confirm zero flash of the wrong theme.
+
 ## Files
 
 - `index.html` — Page structure and semantic markup: background canvas, header, sequence textareas with preview divs and legend, scoring inputs, algorithm dropdown, **Align** button, empty `#result-area`, and links to `style.css` and `/main.js`.
@@ -103,7 +107,7 @@ Entries are listed oldest first from `git log --oneline --reverse`:
 
 Tracking the 10 transitions from the reel:
 
-1. **Dark mode wipe** — theme toggle — *planned*
+1. **Dark mode wipe** — theme toggle — **done**
 2. **Number odometer** — score — **done**
 3. **Text decode** — aligned result — **done**
 4. **Drag lift** — recent analyses — *planned*
