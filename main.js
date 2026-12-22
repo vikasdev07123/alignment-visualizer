@@ -1,4 +1,4 @@
-import { needlemanWunsch, smithWaterman } from './alignment.js';
+import { needlemanWunsch, smithWaterman, explainCell } from './alignment.js';
 import { initBackground, updateBackground, pulseBackground } from './background.js';
 import { initHeroPreview } from './preview.js';
 import { showToast } from './toast.js';
@@ -7,6 +7,446 @@ const VALID_BASES = new Set(['A', 'T', 'G', 'C', 'U']);
 const SCRAMBLE_CHARS = ['A', 'T', 'G', 'C'];
 const previousPreviewLengths = new Map();
 let decodeTimers = [];
+let playerState = null;
+
+function stopPlayerTimer() {
+  if (playerState && playerState.timerId !== null) {
+    clearTimeout(playerState.timerId);
+    playerState.timerId = null;
+  }
+}
+
+function buildSteps(result, seq1, seq2) {
+  const steps = [{ type: 'init' }];
+
+  for (let i = 1; i <= seq1.length; i++) {
+    for (let j = 1; j <= seq2.length; j++) {
+      steps.push({ type: 'cell', row: i, col: j });
+    }
+  }
+
+  result.path.forEach(([row, col], pathIndex) => {
+    steps.push({
+      type: 'traceback',
+      row,
+      col,
+      from: pathIndex === 0 ? null : result.path[pathIndex - 1],
+      pathIndex,
+    });
+  });
+
+  steps.push({ type: 'done' });
+  return steps;
+}
+
+function getStepDirection(from, to) {
+  const dr = to[0] - from[0];
+  const dc = to[1] - from[1];
+  if (dr === -1 && dc === -1) return 'diagonal';
+  if (dr === -1 && dc === 0) return 'up';
+  if (dr === 0 && dc === -1) return 'left';
+  return 'step';
+}
+
+function formatSigned(n) {
+  return n < 0 ? `(${n})` : String(n);
+}
+
+function renderCellExplanationContent(container, info) {
+  container.innerHTML = '';
+
+  if (info.type === 'init') {
+    const p = document.createElement('p');
+    p.className = 'explain-line';
+    p.textContent = info.reason;
+    container.appendChild(p);
+    return;
+  }
+
+  const header = document.createElement('p');
+  header.className = 'explain-line';
+  header.append(`Cell (${info.row}, ${info.col}): `);
+  header.appendChild(createBaseTile(info.char1));
+  header.append(' vs ');
+  header.appendChild(createBaseTile(info.char2));
+  header.append(info.isMatch ? ', match.' : ', mismatch.');
+  container.appendChild(header);
+
+  const calc = document.createElement('p');
+  calc.className = 'explain-calc';
+  const { diagonal, up, left } = info.candidates;
+  const parts = [
+    `Diagonal: ${diagonal.sourceValue} + ${formatSigned(diagonal.delta)} = ${diagonal.value}.`,
+    `Up: ${up.sourceValue} + ${formatSigned(up.delta)} = ${up.value}.`,
+    `Left: ${left.sourceValue} + ${formatSigned(left.delta)} = ${left.value}.`,
+  ];
+  if (info.mode === 'local') {
+    parts.push('Zero floor: 0.');
+  }
+  const chosenLabel = info.chosen === 'zero' ? 'the zero floor' : info.chosen;
+  parts.push(`Best = ${info.best} from ${chosenLabel}.`);
+  calc.textContent = parts.join(' ');
+  container.appendChild(calc);
+}
+
+function renderExplanationForStep(state, step) {
+  const el = state.explainEl;
+  if (!el) return;
+
+  el.setAttribute('aria-live', state.playing ? 'off' : 'polite');
+
+  if (step.type === 'init') {
+    el.innerHTML = '';
+    const p = document.createElement('p');
+    p.className = 'explain-line';
+    p.textContent =
+      state.mode === 'local'
+        ? 'Initialization: first row and first column start at 0 for local alignment.'
+        : `Initialization: first row and first column fill with cumulative gap penalties (${state.gap}).`;
+    el.appendChild(p);
+    return;
+  }
+
+  if (step.type === 'cell') {
+    const info = explainCell(
+      state.result,
+      state.seq1,
+      state.seq2,
+      step.row,
+      step.col,
+      state.match,
+      state.mismatch,
+      state.gap,
+      state.mode
+    );
+    renderCellExplanationContent(el, info);
+    return;
+  }
+
+  if (step.type === 'traceback') {
+    el.innerHTML = '';
+    const p = document.createElement('p');
+    p.className = 'explain-line';
+    const val = state.result.matrix[step.row][step.col];
+    if (!step.from) {
+      p.textContent = `Traceback starts at (${step.row}, ${step.col}) with score ${val}.`;
+    } else {
+      const dir = getStepDirection(step.from, [step.row, step.col]);
+      p.textContent = `Traceback: moved ${dir} from (${step.from[0]}, ${step.from[1]}) to (${step.row}, ${step.col}).`;
+    }
+    el.appendChild(p);
+    return;
+  }
+
+  el.innerHTML = '';
+  const p = document.createElement('p');
+  p.className = 'explain-line';
+  p.textContent = `Alignment complete! Final score: ${state.result.score}. Hover or focus any cell to inspect its calculation.`;
+  el.appendChild(p);
+}
+
+function getSourceKeys(row, col) {
+  if (row >= 1 && col >= 1) {
+    return new Set([`${row - 1},${col - 1}`, `${row - 1},${col}`, `${row},${col - 1}`]);
+  }
+  return new Set();
+}
+
+function renderStepState(index) {
+  const state = playerState;
+  if (!state) return;
+
+  const maxIndex = state.steps.length - 1;
+  const clamped = Math.max(0, Math.min(index, maxIndex));
+  state.stepIndex = clamped;
+  const step = state.steps[clamped];
+
+  const totalBodyCells = state.seq1.length * state.seq2.length;
+
+  // Determine how many body cells and traceback cells are visible at this step purely from `clamped`.
+  let visibleBodyCount = 0;
+  let visiblePathCount = 0;
+  let activeKey = null;
+  let sourceKeys = new Set();
+
+  if (step.type === 'init') {
+    visibleBodyCount = 0;
+    visiblePathCount = 0;
+  } else if (step.type === 'cell') {
+    visibleBodyCount = clamped;
+    visiblePathCount = 0;
+    activeKey = `${step.row},${step.col}`;
+    sourceKeys = getSourceKeys(step.row, step.col);
+  } else if (step.type === 'traceback') {
+    visibleBodyCount = totalBodyCells;
+    visiblePathCount = step.pathIndex + 1;
+    activeKey = `${step.row},${step.col}`;
+  } else {
+    visibleBodyCount = totalBodyCells;
+    visiblePathCount = state.result.path.length;
+  }
+
+  const pathSet = new Set();
+  for (let p = 0; p < visiblePathCount; p++) {
+    const [pr, pc] = state.result.path[p];
+    pathSet.add(`${pr},${pc}`);
+  }
+
+  const rows = state.result.matrix.length;
+  const cols = state.result.matrix[0].length;
+  const endKey =
+    state.mode === 'local' && state.result.endCell
+      ? `${state.result.endCell[0]},${state.result.endCell[1]}`
+      : null;
+
+  for (let i = 0; i < rows; i++) {
+    for (let j = 0; j < cols; j++) {
+      const key = `${i},${j}`;
+      const td = state.cellElements.get(key);
+      if (!td) continue;
+
+      const isInitCell = i === 0 || j === 0;
+      const bodyOrder = isInitCell ? 0 : (i - 1) * state.seq2.length + j;
+      const isVisible = isInitCell || bodyOrder <= visibleBodyCount;
+
+      const classes = [];
+      if (isVisible) {
+        td.textContent = String(state.result.matrix[i][j]);
+        if (i >= 1 && j >= 1 && state.seq1[i - 1] === state.seq2[j - 1]) {
+          classes.push('cell-match');
+        }
+      } else {
+        td.textContent = '\u00a0';
+        classes.push('cell-unrevealed');
+      }
+
+      if (pathSet.has(key)) {
+        classes.push('cell-path-step');
+      }
+      if (endKey && key === endKey && isVisible && (step.type === 'traceback' || step.type === 'done')) {
+        classes.push('cell-end');
+      }
+      if (sourceKeys.has(key)) {
+        classes.push('cell-source');
+      }
+      if (key === activeKey) {
+        classes.push('cell-active');
+      }
+
+      td.className = classes.join(' ');
+    }
+  }
+
+  // Update controls UI from state
+  state.scrubber.value = String(clamped);
+  state.stepLabel.textContent = `Step ${clamped} of ${maxIndex}`;
+  state.prevBtn.disabled = clamped === 0;
+  state.resetBtn.disabled = clamped === 0 && !state.playing;
+  state.nextBtn.disabled = clamped === maxIndex;
+  state.skipBtn.disabled = clamped === maxIndex;
+
+  if (state.playing) {
+    state.playBtn.textContent = 'Pause';
+    state.playBtn.setAttribute('aria-label', 'Pause');
+  } else if (clamped === maxIndex) {
+    state.playBtn.textContent = 'Replay';
+    state.playBtn.setAttribute('aria-label', 'Replay from start');
+  } else {
+    state.playBtn.textContent = 'Play';
+    state.playBtn.setAttribute('aria-label', 'Play');
+  }
+
+  renderExplanationForStep(state, step);
+
+  // Show odometer score, stat cards, and aligned sequence decode ONLY on the final step.
+  if (step.type === 'done') {
+    if (!state.lastRenderedDone) {
+      state.lastRenderedDone = true;
+
+      const stats = computeAlignmentStats(state.result.alignedSeq1, state.result.alignedSeq2);
+      const { grid: statsGrid, scoreValueEl } = renderStatCards(state.result.score, stats);
+      state.statsHost.innerHTML = '';
+      state.statsHost.appendChild(statsGrid);
+      if (scoreValueEl) {
+        renderOdometer(scoreValueEl, state.result.score);
+      }
+
+      const positionsText =
+        state.mode === 'local' && state.result.startCell && state.result.endCell
+          ? `Sequence 1: positions ${state.result.startCell[0]} to ${state.result.endCell[0]} · Sequence 2: positions ${state.result.startCell[1]} to ${state.result.endCell[1]}`
+          : '';
+
+      const matchBases = new Set();
+      for (let r = 1; r <= state.seq1.length; r++) {
+        for (let c = 1; c <= state.seq2.length; c++) {
+          if (state.seq1[r - 1] === state.seq2[c - 1]) {
+            matchBases.add(state.seq1[r - 1]);
+          }
+        }
+      }
+      if (matchBases.size > 0) {
+        pulseBackground([...matchBases]);
+      }
+
+      state.alignmentHost.innerHTML = '';
+      renderAlignment(
+        state.result.alignedSeq1,
+        state.result.alignedSeq2,
+        0,
+        ({ matches, mismatches, gaps }) => {
+          if (!state.hasShownDoneToast) {
+            state.hasShownDoneToast = true;
+            showToast({
+              type: 'success',
+              title: 'Alignment complete',
+              message: `Score ${state.result.score}, ${matches} matches, ${mismatches} mismatches, ${gaps} gaps`,
+            });
+          }
+        },
+        positionsText,
+        state.alignmentHost
+      );
+    }
+  } else if (state.lastRenderedDone) {
+    state.lastRenderedDone = false;
+    clearDecodeTimers();
+    state.statsHost.innerHTML = '';
+    state.alignmentHost.innerHTML = '';
+  }
+}
+
+function getStepDelayMs(step, speed) {
+  const safeSpeed = Math.max(0.25, Math.min(4, speed || 1));
+  if (step.type === 'init') return 100 / safeSpeed;
+  if (step.type === 'traceback') return 150 / safeSpeed;
+  return 60 / safeSpeed;
+}
+
+function scheduleNextStep() {
+  const state = playerState;
+  if (!state || !state.playing) return;
+
+  stopPlayerTimer();
+  const maxIndex = state.steps.length - 1;
+
+  if (state.stepIndex >= maxIndex) {
+    state.playing = false;
+    renderStepState(maxIndex);
+    return;
+  }
+
+  const currentStep = state.steps[state.stepIndex];
+  const delay = getStepDelayMs(currentStep, state.speed);
+
+  state.timerId = setTimeout(() => {
+    state.timerId = null;
+    if (!playerState || playerState !== state || !state.playing) return;
+
+    const nextIdx = state.stepIndex + 1;
+    if (nextIdx >= maxIndex) {
+      state.playing = false;
+      renderStepState(maxIndex);
+    } else {
+      renderStepState(nextIdx);
+      scheduleNextStep();
+    }
+  }, delay);
+}
+
+function pausePlayer() {
+  if (!playerState) return;
+  playerState.playing = false;
+  stopPlayerTimer();
+  renderStepState(playerState.stepIndex);
+}
+
+function playPlayer() {
+  if (!playerState) return;
+  const maxIndex = playerState.steps.length - 1;
+  if (playerState.stepIndex >= maxIndex) {
+    playerState.stepIndex = 0;
+  }
+  playerState.playing = true;
+  renderStepState(playerState.stepIndex);
+  scheduleNextStep();
+}
+
+function createPlayerControls(maxIndex) {
+  const bar = document.createElement('div');
+  bar.className = 'player-controls';
+  bar.setAttribute('role', 'region');
+  bar.setAttribute('aria-label', 'Alignment step controls');
+
+  const btnGroup = document.createElement('div');
+  btnGroup.className = 'player-buttons';
+
+  const makeBtn = (label, text, cls = 'player-btn') => {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = cls;
+    btn.setAttribute('aria-label', label);
+    btn.textContent = text;
+    return btn;
+  };
+
+  const resetBtn = makeBtn('Reset', 'Reset');
+  const prevBtn = makeBtn('Previous step', 'Prev');
+  const playBtn = makeBtn('Play', 'Play', 'player-btn player-btn-primary');
+  const nextBtn = makeBtn('Next step', 'Next');
+  const skipBtn = makeBtn('Skip to end', 'Skip');
+
+  btnGroup.append(resetBtn, prevBtn, playBtn, nextBtn, skipBtn);
+
+  const speedGroup = document.createElement('label');
+  speedGroup.className = 'player-slider-group';
+  const speedText = document.createElement('span');
+  speedText.textContent = 'Speed ';
+  const speedLabel = document.createElement('strong');
+  speedLabel.textContent = '1x';
+  speedText.appendChild(speedLabel);
+
+  const speedInput = document.createElement('input');
+  speedInput.type = 'range';
+  speedInput.min = '0.25';
+  speedInput.max = '4';
+  speedInput.step = '0.25';
+  speedInput.value = '1';
+  speedInput.setAttribute('aria-label', 'Playback speed');
+  speedGroup.append(speedText, speedInput);
+
+  const scrubGroup = document.createElement('div');
+  scrubGroup.className = 'player-scrubber-group';
+
+  const stepLabel = document.createElement('span');
+  stepLabel.className = 'player-step-label';
+  stepLabel.textContent = `Step 0 of ${maxIndex}`;
+
+  const scrubber = document.createElement('input');
+  scrubber.type = 'range';
+  scrubber.min = '0';
+  scrubber.max = String(maxIndex);
+  scrubber.step = '1';
+  scrubber.value = '0';
+  scrubber.className = 'player-scrubber';
+  scrubber.setAttribute('aria-label', 'Alignment step scrubber');
+
+  scrubGroup.append(stepLabel, scrubber);
+
+  bar.append(btnGroup, speedGroup, scrubGroup);
+
+  return {
+    bar,
+    playBtn,
+    prevBtn,
+    nextBtn,
+    resetBtn,
+    skipBtn,
+    speedInput,
+    speedLabel,
+    scrubber,
+    stepLabel,
+  };
+}
 
 function clearDecodeTimers() {
   for (const timer of decodeTimers) {
@@ -322,9 +762,10 @@ function renderAlignment(
   alignedSeq2,
   waveDelayMs = 1800,
   onRevealComplete = null,
-  positionsText = ''
+  positionsText = '',
+  targetContainer = null
 ) {
-  const resultArea = document.getElementById('result-area');
+  const resultArea = targetContainer || document.getElementById('result-area');
   if (!resultArea) {
     return;
   }
@@ -480,20 +921,19 @@ function renderAlignment(
   }, waveDelayMs);
 }
 
-function renderMatrix(seq1, seq2, matrix) {
+function renderMatrix(seq1, seq2, matrix, isStepMatrix = false) {
   const resultArea = document.getElementById('result-area');
   if (!resultArea) {
-    return;
+    return null;
   }
-
-  // Clear any previous result before drawing the new table.
-  resultArea.innerHTML = '';
 
   const wrapper = document.createElement('div');
   wrapper.className = 'matrix-wrapper';
 
   const table = document.createElement('table');
-  table.className = 'matrix-table';
+  table.className = isStepMatrix ? 'matrix-table step-matrix' : 'matrix-table';
+
+  const cellElements = new Map();
 
   // Top header row: blank corner, blank gap column header, then each letter of seq2.
   const thead = document.createElement('thead');
@@ -525,13 +965,16 @@ function renderMatrix(seq1, seq2, matrix) {
       td.textContent = matrix[i][j];
       td.dataset.row = i;
       td.dataset.col = j;
-      td.style.setProperty('--cell-delay', `${Math.min((i + j) * 40, 1500)}ms`);
+      if (!isStepMatrix) {
+        td.style.setProperty('--cell-delay', `${Math.min((i + j) * 40, 1500)}ms`);
+      }
 
       if (i >= 1 && j >= 1 && seq1[i - 1] === seq2[j - 1]) {
         td.classList.add('cell-match');
         td.dataset.base = seq1[i - 1];
       }
 
+      cellElements.set(`${i},${j}`, td);
       row.appendChild(td);
     }
 
@@ -540,7 +983,11 @@ function renderMatrix(seq1, seq2, matrix) {
 
   table.appendChild(tbody);
   wrapper.appendChild(table);
-  resultArea.appendChild(wrapper);
+  if (!isStepMatrix) {
+    resultArea.innerHTML = '';
+    resultArea.appendChild(wrapper);
+  }
+  return { wrapper, table, cellElements };
 }
 
 function showResultMessage(message, isError = false) {
@@ -576,6 +1023,8 @@ function handleAlignClick() {
   const gap = Number(gapInput.value);
   const algorithm = algorithmSelect.value;
 
+  stopPlayerTimer();
+  playerState = null;
   clearDecodeTimers();
 
   if (!seq1 || !seq2) {
@@ -584,6 +1033,7 @@ function handleAlignClick() {
   }
 
   const isLocal = algorithm === 'sw';
+  const mode = isLocal ? 'local' : 'global';
   const result = isLocal
     ? smithWaterman(seq1, seq2, match, mismatch, gap)
     : needlemanWunsch(seq1, seq2, match, mismatch, gap);
@@ -593,62 +1043,99 @@ function handleAlignClick() {
     return;
   }
 
-  const waveDuration = Math.min((seq1.length + seq2.length) * 40, 1500);
-  const pathExtraCap = 2000;
-  const maxPathExtra = Math.min(Math.max(result.path.length - 1, 0) * 120, pathExtraCap);
-  const alignmentDelay = waveDuration + maxPathExtra + 500;
+  resultArea.innerHTML = '';
 
-  renderMatrix(seq1, seq2, result.matrix);
+  const statsHost = document.createElement('div');
+  statsHost.className = 'stats-host';
+  resultArea.appendChild(statsHost);
 
-  result.path.forEach(([row, col], index) => {
-    const cell = resultArea.querySelector(`.matrix-table td[data-row="${row}"][data-col="${col}"]`);
-    if (cell) {
-      cell.classList.add('cell-path');
-      const extraDelay = Math.min(index * 120, pathExtraCap);
-      cell.style.setProperty('--path-delay', `${waveDuration + extraDelay}ms`);
+  const steps = buildSteps(result, seq1, seq2);
+  const maxIndex = steps.length - 1;
+  const controls = createPlayerControls(maxIndex);
+  resultArea.appendChild(controls.bar);
+
+  const explainEl = document.createElement('div');
+  explainEl.className = 'explain-panel';
+  explainEl.setAttribute('aria-live', 'polite');
+  resultArea.appendChild(explainEl);
+
+  const { wrapper, table, cellElements } = renderMatrix(seq1, seq2, result.matrix, true);
+  resultArea.appendChild(wrapper);
+
+  const alignmentHost = document.createElement('div');
+  alignmentHost.className = 'alignment-host';
+  resultArea.appendChild(alignmentHost);
+
+  playerState = {
+    result,
+    seq1,
+    seq2,
+    match,
+    mismatch,
+    gap,
+    mode,
+    steps,
+    stepIndex: 0,
+    playing: false,
+    speed: 1,
+    timerId: null,
+    hasShownDoneToast: false,
+    lastRenderedDone: false,
+    statsHost,
+    explainEl,
+    table,
+    cellElements,
+    alignmentHost,
+    ...controls,
+  };
+
+  controls.playBtn.addEventListener('click', () => {
+    if (playerState.playing) {
+      pausePlayer();
+    } else {
+      playPlayer();
     }
   });
 
-  if (isLocal && result.endCell) {
-    const [endRow, endCol] = result.endCell;
-    const endEl = resultArea.querySelector(`.matrix-table td[data-row="${endRow}"][data-col="${endCol}"]`);
-    if (endEl) {
-      endEl.classList.add('cell-end');
-      endEl.title = `Highest local score (${result.score})`;
+  controls.prevBtn.addEventListener('click', () => {
+    pausePlayer();
+    renderStepState(playerState.stepIndex - 1);
+  });
+
+  controls.nextBtn.addEventListener('click', () => {
+    pausePlayer();
+    renderStepState(playerState.stepIndex + 1);
+  });
+
+  controls.resetBtn.addEventListener('click', () => {
+    pausePlayer();
+    renderStepState(0);
+  });
+
+  controls.skipBtn.addEventListener('click', () => {
+    pausePlayer();
+    renderStepState(maxIndex);
+  });
+
+  controls.speedInput.addEventListener('input', () => {
+    const val = Number(controls.speedInput.value);
+    playerState.speed = val;
+    controls.speedLabel.textContent = `${val}x`;
+    if (playerState.playing) {
+      scheduleNextStep();
     }
-  }
+  });
 
-  const positionsText =
-    isLocal && result.startCell && result.endCell
-      ? `Sequence 1: positions ${result.startCell[0]} to ${result.endCell[0]} · Sequence 2: positions ${result.startCell[1]} to ${result.endCell[1]}`
-      : '';
+  controls.scrubber.addEventListener('input', () => {
+    pausePlayer();
+    renderStepState(Number(controls.scrubber.value));
+  });
 
-  renderAlignment(
-    result.alignedSeq1,
-    result.alignedSeq2,
-    alignmentDelay,
-    ({ matches, mismatches, gaps }) => {
-      showToast({
-        type: 'success',
-        title: 'Alignment complete',
-        message: `Score ${result.score}, ${matches} matches, ${mismatches} mismatches, ${gaps} gaps`,
-      });
-    },
-    positionsText
-  );
-
-  const matchCells = resultArea.querySelectorAll('.matrix-table td.cell-match[data-base]');
-  const matchedBases = [...new Set([...matchCells].map((cell) => cell.dataset.base))];
-  if (matchedBases.length > 0) {
-    pulseBackground(matchedBases);
-  }
-
-  const stats = computeAlignmentStats(result.alignedSeq1, result.alignedSeq2);
-  const { grid: statsGrid, scoreValueEl } = renderStatCards(result.score, stats);
-  resultArea.prepend(statsGrid);
-
-  if (scoreValueEl) {
-    renderOdometer(scoreValueEl, result.score);
+  const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if (reducedMotion) {
+    renderStepState(maxIndex);
+  } else {
+    playPlayer();
   }
 }
 
