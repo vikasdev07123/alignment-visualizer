@@ -3,41 +3,131 @@ import { initBackground, updateBackground, pulseBackground } from './background.
 import { initHeroPreview } from './preview.js';
 
 const VALID_BASES = new Set(['A', 'T', 'G', 'C', 'U']);
+const SCRAMBLE_CHARS = ['A', 'T', 'G', 'C'];
 const previousPreviewLengths = new Map();
+let decodeTimers = [];
 
-function countUp(element, target, duration = 800) {
-  if (!element) {
+function clearDecodeTimers() {
+  for (const timer of decodeTimers) {
+    clearTimeout(timer.id);
+    clearInterval(timer.id);
+  }
+  decodeTimers = [];
+}
+
+function trackTimeout(fn, delay) {
+  const entry = { id: null };
+  entry.id = setTimeout(() => {
+    decodeTimers = decodeTimers.filter((t) => t !== entry);
+    fn();
+  }, delay);
+  decodeTimers.push(entry);
+  return entry;
+}
+
+function trackInterval(fn, interval) {
+  const entry = { id: setInterval(fn, interval) };
+  decodeTimers.push(entry);
+  return entry;
+}
+
+function randomBaseChar() {
+  return SCRAMBLE_CHARS[Math.floor(Math.random() * SCRAMBLE_CHARS.length)];
+}
+
+function applyBaseStyle(tile, char) {
+  tile.className = 'base';
+  tile.textContent = char;
+
+  if (char === '-') {
+    tile.classList.add('base-gap');
+  } else if (VALID_BASES.has(char)) {
+    tile.classList.add(`base-${char}`);
+  } else {
+    tile.classList.add('base-invalid');
+  }
+}
+
+function renderOdometer(container, value) {
+  if (!container) {
     return;
   }
 
+  container.innerHTML = '';
+
+  const text = String(value);
   const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  if (reducedMotion || duration <= 0 || target === 0) {
-    element.textContent = String(target);
-    return;
-  }
 
-  const startTime = performance.now();
+  // Screen readers announce the final score once, never the rolling digit strips.
+  const srText = document.createElement('span');
+  srText.className = 'sr-only';
+  srText.textContent = text;
+  container.appendChild(srText);
 
-  function step(now) {
-    if (!element.isConnected) {
-      return;
+  const odometer = document.createElement('span');
+  odometer.className = 'odometer';
+  odometer.setAttribute('aria-hidden', 'true');
+
+  const digitChars = [...text].filter((ch) => ch >= '0' && ch <= '9');
+  const totalDigits = digitChars.length;
+  const stripsToRoll = [];
+  let digitIndex = 0;
+
+  for (const ch of text) {
+    if (ch === '-') {
+      const sign = document.createElement('span');
+      sign.className = 'odometer-sign';
+      sign.textContent = '-';
+      odometer.appendChild(sign);
+      continue;
     }
 
-    const elapsed = now - startTime;
-    const progress = Math.min(elapsed / duration, 1);
-    // Cubic ease-out: moves quickly at first, slows gently near the end.
-    const eased = 1 - Math.pow(1 - progress, 3);
-    const current = Math.round(target * eased);
+    if (ch >= '0' && ch <= '9') {
+      const targetDigit = Number(ch);
+      const win = document.createElement('span');
+      win.className = 'odometer-window';
 
-    element.textContent = String(progress < 1 ? current : target);
+      const strip = document.createElement('span');
+      strip.className = 'odometer-strip';
 
-    if (progress < 1) {
-      requestAnimationFrame(step);
+      for (let d = 0; d <= 9; d++) {
+        const digitEl = document.createElement('span');
+        digitEl.textContent = String(d);
+        strip.appendChild(digitEl);
+      }
+
+      // Stagger right-to-left: rightmost digit starts at 0ms, next left at 80ms, etc.
+      const rightIndex = totalDigits - 1 - digitIndex;
+      digitIndex += 1;
+
+      if (reducedMotion) {
+        strip.style.transform = `translateY(${-targetDigit}em)`;
+      } else {
+        strip.style.transform = 'translateY(0em)';
+        strip.style.transitionDelay = `${rightIndex * 80}ms`;
+        stripsToRoll.push({ strip, targetDigit });
+      }
+
+      win.appendChild(strip);
+      odometer.appendChild(win);
     }
   }
 
-  element.textContent = '0';
-  requestAnimationFrame(step);
+  container.appendChild(odometer);
+
+  if (!reducedMotion && stripsToRoll.length > 0) {
+    // Double rAF guarantees the browser paints translateY(0) before rolling to target.
+    requestAnimationFrame(() => {
+      requestAnimationFrame(() => {
+        if (!container.isConnected) {
+          return;
+        }
+        for (const { strip, targetDigit } of stripsToRoll) {
+          strip.style.transform = `translateY(${-targetDigit}em)`;
+        }
+      });
+    });
+  }
 }
 
 function cleanSequence(text) {
@@ -121,6 +211,9 @@ function renderAlignment(alignedSeq1, alignedSeq2, waveDelayMs = 1800) {
     return;
   }
 
+  clearDecodeTimers();
+  const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
   const container = document.createElement('div');
   container.className = 'alignment-section';
   container.style.animationDelay = `${waveDelayMs}ms`;
@@ -130,8 +223,15 @@ function renderAlignment(alignedSeq1, alignedSeq2, waveDelayMs = 1800) {
   heading.textContent = 'Aligned Sequences';
   container.appendChild(heading);
 
+  // Screen readers read the final aligned strings once, never the scrambling tiles.
+  const srSummary = document.createElement('p');
+  srSummary.className = 'sr-only';
+  srSummary.textContent = `Sequence 1 aligned: ${alignedSeq1}. Sequence 2 aligned: ${alignedSeq2}.`;
+  container.appendChild(srSummary);
+
   const wrapper = document.createElement('div');
   wrapper.className = 'alignment-wrapper';
+  wrapper.setAttribute('aria-hidden', 'true');
 
   const row1 = document.createElement('div');
   row1.className = 'alignment-row';
@@ -146,28 +246,44 @@ function renderAlignment(alignedSeq1, alignedSeq2, waveDelayMs = 1800) {
   let mismatches = 0;
   let gaps = 0;
 
+  const columns = [];
+
   for (let i = 0; i < alignedSeq1.length; i++) {
     const c1 = alignedSeq1[i];
     const c2 = alignedSeq2[i];
 
-    row1.appendChild(createBaseTile(c1));
-    row2.appendChild(createBaseTile(c2));
+    let isMatch = false;
+    if (c1 === '-' || c2 === '-') {
+      gaps += 1;
+    } else if (c1 === c2) {
+      matches += 1;
+      isMatch = true;
+    } else {
+      mismatches += 1;
+    }
 
+    const tile1 = document.createElement('span');
+    const tile2 = document.createElement('span');
     const marker = document.createElement('span');
     marker.className = 'match-marker';
 
-    if (c1 === '-' || c2 === '-') {
-      gaps += 1;
-      marker.textContent = ' ';
-    } else if (c1 === c2) {
-      matches += 1;
-      marker.textContent = '|';
+    if (reducedMotion) {
+      applyBaseStyle(tile1, c1);
+      applyBaseStyle(tile2, c2);
+      marker.textContent = isMatch ? '|' : ' ';
     } else {
-      mismatches += 1;
+      tile1.className = 'base decode-pending';
+      tile1.textContent = randomBaseChar();
+      tile2.className = 'base decode-pending';
+      tile2.textContent = randomBaseChar();
       marker.textContent = ' ';
     }
 
+    row1.appendChild(tile1);
+    row2.appendChild(tile2);
     matchRow.appendChild(marker);
+
+    columns.push({ c1, c2, isMatch, tile1, tile2, marker, locked: reducedMotion });
   }
 
   wrapper.appendChild(row1);
@@ -181,6 +297,47 @@ function renderAlignment(alignedSeq1, alignedSeq2, waveDelayMs = 1800) {
   container.appendChild(summary);
 
   resultArea.appendChild(container);
+
+  if (!reducedMotion && columns.length > 0) {
+    const stepMs = Math.min(60, 1000 / Math.max(columns.length, 1));
+    const initialScrambleMs = 200;
+
+    trackTimeout(() => {
+      if (!container.isConnected) {
+        return;
+      }
+
+      const scrambleEntry = trackInterval(() => {
+        if (!container.isConnected) {
+          clearDecodeTimers();
+          return;
+        }
+        for (const col of columns) {
+          if (!col.locked) {
+            col.tile1.textContent = randomBaseChar();
+            col.tile2.textContent = randomBaseChar();
+          }
+        }
+      }, 50);
+
+      columns.forEach((col, index) => {
+        trackTimeout(() => {
+          if (!container.isConnected) {
+            return;
+          }
+          col.locked = true;
+          applyBaseStyle(col.tile1, col.c1);
+          applyBaseStyle(col.tile2, col.c2);
+          col.marker.textContent = col.isMatch ? '|' : ' ';
+
+          if (index === columns.length - 1) {
+            clearInterval(scrambleEntry.id);
+            decodeTimers = decodeTimers.filter((t) => t !== scrambleEntry);
+          }
+        }, initialScrambleMs + index * stepMs);
+      });
+    }, waveDelayMs);
+  }
 }
 
 function renderMatrix(seq1, seq2, matrix) {
@@ -279,6 +436,8 @@ function handleAlignClick() {
   const gap = Number(gapInput.value);
   const algorithm = algorithmSelect.value;
 
+  clearDecodeTimers();
+
   if (!seq1 || !seq2) {
     showResultMessage('Please enter both Sequence 1 and Sequence 2 before aligning.', true);
     return;
@@ -322,7 +481,7 @@ function handleAlignClick() {
   scoreEl.appendChild(scoreValue);
   resultArea.prepend(scoreEl);
 
-  countUp(scoreValue, result.score, 800);
+  renderOdometer(scoreValue, result.score);
 }
 
 function syncPreviewsAndBackground() {

@@ -68,6 +68,10 @@ Entries are listed oldest first from `git log --oneline --reverse`:
     - Removed the DNA helix and boxed hero panel on Home; stripped Home text down to `"Sequence alignment, made visible."` (royal-blue gradient), one subtitle line, and the **Start New Analysis** button; replaced the feature cards with 4 compact icon+title+badge tiles (no descriptions); added a faint dot grid and soft blue glow behind the new `preview.js` live looping Needleman-Wunsch matrix card (`GATTACA` vs `GATACA`) with wave → path glow → hold → fade-out loop, `document.hidden` and `IntersectionObserver` pausing, and static reduced-motion state.
     - How to check it: Open `http://localhost:5173/` — the hero sits directly on the faint dotted pale-blue background with the floating white matrix card on the right (real `GATTACA` vs `GATACA` scores filling in a diagonal wave, glowing traceback path, holding 2s, fading out, and repeating). Scroll away or switch tabs to confirm it pauses cleanly, resize below `800px` to see the preview move under the text, and check that **New Analysis** is unchanged.
 
+16. **Phase 9: odometer score and text decode**
+    - Replaced `countUp` with `renderOdometer(container, value)` using vertical `0–9` digit strips rolled via `translateY(-N * 1em)` with right-to-left `80ms` stagger (supports negative and multi-digit scores, hidden from screen readers with `.sr-only` final text); added left-to-right text-decode scrambling (`A/T/G/C` every `50ms`, locked within ~`1.2s`) on the **Aligned Sequences** tiles after the path glow finishes, clearing all timers on re-align; hid the empty `#result-area` card until the first click; and added reduced-motion instant states.
+    - How to check it: Open **New Analysis** — confirm there is no empty white card below the **Algorithm** card before clicking **Align**. Enter `GATTACA` and `GCATGCT` (or values producing negative/multi-digit scores like `GATTACA` vs `GATTACA` = `7` or longer sequences) and click **Align**: the Final Score should roll smoothly like a mechanical odometer from right to left, and after the traceback glow finishes, the aligned sequence tiles should scramble from gray and lock into their real colored bases left to right. Click **Align** twice quickly to verify timers never overlap.
+
 ## Files
 
 - `index.html` — Page structure and semantic markup: background canvas, header, sequence textareas with preview divs and legend, scoring inputs, algorithm dropdown, **Align** button, empty `#result-area`, and links to `style.css` and `/main.js`.
@@ -89,6 +93,21 @@ Entries are listed oldest first from `git log --oneline --reverse`:
 - **DNA and RNA letters only**: preview validation accepts only `A`, `T`, `G`, `C`, and `U` (other characters show a warning and neutral style; no protein/amino acid support or BLOSUM62).
 - **No automated test suite or README yet**: checks so far were run ad-hoc with Node, and there is no `README.md`.
 - **Visual browser check pending on Phase 7**: automated browser verification could not connect because Chrome remote debugging was not enabled; Phase 7 is marked as committed and needs a manual visual check.
+
+## Motion Checklist
+
+Tracking the 10 transitions from the reel:
+
+1. **Dark mode wipe** — theme toggle — *planned*
+2. **Number odometer** — score — **done**
+3. **Text decode** — aligned result — **done**
+4. **Drag lift** — recent analyses — *planned*
+5. **Avatar fan-out** — skipped (no avatars)
+6. **Toast stack** — messages — *planned*
+7. **Swipe actions** — recent analyses — *planned*
+8. **Checkmark draw** — success toast — *planned*
+9. **Carousel depth** — sample library — *planned*
+10. **Delete collapse** — recent analyses — *planned*
 
 ## Next
 
