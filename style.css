@@ -1093,6 +1093,19 @@ select:focus {
   color: var(--text-muted);
 }
 
+.alignment-positions {
+  margin: 0.35rem 0 0;
+  font-size: 0.86rem;
+  font-weight: 500;
+  color: var(--primary-text);
+}
+
+.matrix-table td.cell-end {
+  outline: 2px solid var(--success);
+  outline-offset: -4px;
+  font-weight: 800;
+}
+
 .alignment-actions {
   margin-top: 0.9rem;
 }

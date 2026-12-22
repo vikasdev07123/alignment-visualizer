@@ -1,4 +1,4 @@
-import { needlemanWunsch } from './alignment.js';
+import { needlemanWunsch, smithWaterman } from './alignment.js';
 import { initBackground, updateBackground, pulseBackground } from './background.js';
 import { initHeroPreview } from './preview.js';
 import { showToast } from './toast.js';
@@ -252,7 +252,13 @@ async function copyAlignmentText(alignedSeq1, alignedSeq2) {
   }
 }
 
-function renderAlignment(alignedSeq1, alignedSeq2, waveDelayMs = 1800, onRevealComplete = null) {
+function renderAlignment(
+  alignedSeq1,
+  alignedSeq2,
+  waveDelayMs = 1800,
+  onRevealComplete = null,
+  positionsText = ''
+) {
   const resultArea = document.getElementById('result-area');
   if (!resultArea) {
     return;
@@ -342,6 +348,13 @@ function renderAlignment(alignedSeq1, alignedSeq2, waveDelayMs = 1800, onRevealC
   summary.className = 'alignment-summary';
   summary.textContent = `Matches: ${matches} | Mismatches: ${mismatches} | Gaps: ${gaps}`;
   container.appendChild(summary);
+
+  if (positionsText) {
+    const posEl = document.createElement('p');
+    posEl.className = 'alignment-positions';
+    posEl.textContent = positionsText;
+    container.appendChild(posEl);
+  }
 
   const actions = document.createElement('div');
   actions.className = 'alignment-actions';
@@ -510,12 +523,16 @@ function handleAlignClick() {
     return;
   }
 
-  if (algorithm === 'sw') {
-    showResultMessage('Smith-Waterman coming soon');
+  const isLocal = algorithm === 'sw';
+  const result = isLocal
+    ? smithWaterman(seq1, seq2, match, mismatch, gap)
+    : needlemanWunsch(seq1, seq2, match, mismatch, gap);
+
+  if (isLocal && result.score === 0) {
+    showResultMessage('No local similarity found with these settings.');
     return;
   }
 
-  const result = needlemanWunsch(seq1, seq2, match, mismatch, gap);
   const waveDuration = Math.min((seq1.length + seq2.length) * 40, 1500);
   const pathExtraCap = 2000;
   const maxPathExtra = Math.min(Math.max(result.path.length - 1, 0) * 120, pathExtraCap);
@@ -532,6 +549,20 @@ function handleAlignClick() {
     }
   });
 
+  if (isLocal && result.endCell) {
+    const [endRow, endCol] = result.endCell;
+    const endEl = resultArea.querySelector(`.matrix-table td[data-row="${endRow}"][data-col="${endCol}"]`);
+    if (endEl) {
+      endEl.classList.add('cell-end');
+      endEl.title = `Highest local score (${result.score})`;
+    }
+  }
+
+  const positionsText =
+    isLocal && result.startCell && result.endCell
+      ? `Sequence 1: positions ${result.startCell[0]} to ${result.endCell[0]} · Sequence 2: positions ${result.startCell[1]} to ${result.endCell[1]}`
+      : '';
+
   renderAlignment(
     result.alignedSeq1,
     result.alignedSeq2,
@@ -542,7 +573,8 @@ function handleAlignClick() {
         title: 'Alignment complete',
         message: `Score ${result.score}, ${matches} matches, ${mismatches} mismatches, ${gaps} gaps`,
       });
-    }
+    },
+    positionsText
   );
 
   const matchCells = resultArea.querySelectorAll('.matrix-table td.cell-match[data-base]');

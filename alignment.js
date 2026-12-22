@@ -78,3 +78,95 @@ export function needlemanWunsch(seq1, seq2, match, mismatch, gap) {
 
   return { matrix, score, alignedSeq1, alignedSeq2, path };
 }
+
+export function smithWaterman(seq1, seq2, match, mismatch, gap) {
+  // 1. Determine matrix dimensions (+1 row and +1 column for the leading 0 row/column).
+  const rows = seq1.length + 1;
+  const cols = seq2.length + 1;
+
+  // 2. Create a 2D array filled with 0s (first row and first column stay 0).
+  const matrix = Array.from({ length: rows }, () => Array(cols).fill(0));
+
+  // Track the highest score and the first cell (row by row) that achieves it.
+  let maxScore = 0;
+  let endCell = null;
+
+  // 3. Fill every inner cell with max(0, diagonal, up, left).
+  for (let i = 1; i < rows; i++) {
+    for (let j = 1; j < cols; j++) {
+      const diagonalScore = seq1[i - 1] === seq2[j - 1] ? match : mismatch;
+      const fromDiagonal = matrix[i - 1][j - 1] + diagonalScore;
+      const fromUp = matrix[i - 1][j] + gap;
+      const fromLeft = matrix[i][j - 1] + gap;
+
+      const value = Math.max(0, fromDiagonal, fromUp, fromLeft);
+      matrix[i][j] = value;
+
+      if (value > maxScore) {
+        maxScore = value;
+        endCell = [i, j];
+      }
+    }
+  }
+
+  // 4. If no positive local similarity exists, return an empty alignment with score 0.
+  if (maxScore === 0 || !endCell) {
+    return {
+      matrix,
+      score: 0,
+      alignedSeq1: '',
+      alignedSeq2: '',
+      path: [],
+      startCell: null,
+      endCell: null,
+    };
+  }
+
+  // 5. Traceback: start at endCell and stop as soon as the cell value reaches 0.
+  const aligned1Chars = [];
+  const aligned2Chars = [];
+  const path = [];
+
+  let [i, j] = endCell;
+
+  while (i > 0 && j > 0 && matrix[i][j] > 0) {
+    path.push([i, j]);
+
+    const diagScore = seq1[i - 1] === seq2[j - 1] ? match : mismatch;
+
+    if (matrix[i][j] === matrix[i - 1][j - 1] + diagScore) {
+      // Diagonal move: align seq1[i - 1] with seq2[j - 1] (match or mismatch).
+      aligned1Chars.push(seq1[i - 1]);
+      aligned2Chars.push(seq2[j - 1]);
+      i -= 1;
+      j -= 1;
+    } else if (matrix[i][j] === matrix[i - 1][j] + gap) {
+      // Up move: consume a letter from seq1 and place a gap ("-") in seq2.
+      aligned1Chars.push(seq1[i - 1]);
+      aligned2Chars.push('-');
+      i -= 1;
+    } else {
+      // Left move: place a gap ("-") in seq1 and consume a letter from seq2.
+      aligned1Chars.push('-');
+      aligned2Chars.push(seq2[j - 1]);
+      j -= 1;
+    }
+  }
+
+  // startCell is the last positive-scoring cell visited before hitting 0.
+  const startCell = path[path.length - 1];
+
+  // Reverse the collected characters because we built them from end to start.
+  const alignedSeq1 = aligned1Chars.reverse().join('');
+  const alignedSeq2 = aligned2Chars.reverse().join('');
+
+  return {
+    matrix,
+    score: maxScore,
+    alignedSeq1,
+    alignedSeq2,
+    path,
+    startCell,
+    endCell,
+  };
+}
