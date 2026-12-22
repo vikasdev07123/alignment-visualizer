@@ -92,6 +92,18 @@ Entries are listed oldest first from `git log --oneline --reverse`:
     - Added 5 keyboard-accessible pill buttons (`Identical`, `One gap`, `Mismatches`, `Local hidden match`, `RNA pair`) above the sequence textareas on **New Analysis** that fill both sequences, scoring inputs, and algorithm, update the colored previews and canvas orbs, and show an `"Example loaded"` info toast.
     - How to check it: Click **Local hidden match** on **New Analysis** — sequences update to `TGTTACGG` / `GGTTGACTA`, algorithm switches to Smith-Waterman, scoring becomes `3, -3, -2`, previews and background orbs update immediately, and a blue info toast appears. Press `Tab` across the chips to confirm clear focus rings.
 
+22. **`9839e0f` — Phase 13: explainCell and tests**
+    - Exported `explainCell(result, seq1, seq2, row, col, match, mismatch, gap, mode)` from `alignment.js` returning candidate scores (`diagonal`, `up`, `left`, plus `zero` in local mode), `best`, `chosen` (matching traceback tie-breaking), and initialization explanations for row 0 / col 0; added 4 new unit tests in `tests/alignment.test.js` (`10/10` passing).
+    - How to check it: Run `npm test` — all 10 unit tests pass including cell `(1, 1)` and `(1, 2)` explanations for both Needleman-Wunsch and Smith-Waterman.
+
+23. **`5d12720` — Phase 13: step player with explanation panel**
+    - Replaced the automatic matrix wave on **New Analysis** with a step player driven by a pure `renderStepState(index)` function: initialization → body cells row by row → traceback path → final step with stat cards, odometer, aligned text decode, and one-time success toast. Added Play/Pause/Replay, Prev, Next, Reset, Skip, speed slider (`0.25x`–`4x`), scrubber with `"Step N of M"`, pulsing active cell with dashed source outlines, readable explanation panel (`aria-live="polite"` only while paused), and reduced-motion jump to the final step.
+    - How to check it: Click **Align** — the matrix fills step by step while the active cell pulses and its 3 source cells show dashed outlines; click **Pause**, scrub backward and forward, click **Prev** / **Next**, adjust speed, and confirm the stat cards, odometer, aligned result, and toast appear at the final step.
+
+24. **Phase 13: explain on hover and keyboard**
+    - Added pointer hover, click/tap, and keyboard inspection to the scoring matrix (`role="grid"` with roving `tabindex="0"` on one cell and arrow-key navigation), showing any visible cell's `explainCell` calculation and dashed source outlines in the explanation panel without changing the current step.
+    - How to check it: Pause or finish an alignment, hover over (or tap) any revealed matrix cell to inspect its calculation and dashed neighbors, move away to return to the current step, then `Tab` into the matrix and press Arrow keys to move cell-to-cell while watching the explanation panel follow focus.
+
 ## Files
 
 - `index.html` — Page structure and semantic markup: pre-paint theme script, background canvas, sticky nav with theme toggle, Home hero with live preview card and 4 tiles, New Analysis tool with example chips, sequence textareas with preview divs and legend, scoring inputs, algorithm dropdown, **Align** button, and `#result-area`.
@@ -99,8 +111,8 @@ Entries are listed oldest first from `git log --oneline --reverse`:
 - `main.js` — UI controller: sequence cleaning, incremental previews, invalid-character warnings, theme toggle + circular wipe, background syncing, hash router, example chip loader, **Align** handler (global & local), stat cards, odometer, matrix/alignment DOM rendering, text decode, copy button, and toast triggers.
 - `preview.js` — Home hero live matrix preview module: computes `needlemanWunsch('GATTACA', 'GATACA', 1, -1, -2)`, loops wave → path glow → hold → fade-out, and pauses when hidden, off-screen (`IntersectionObserver`), or when `prefers-reduced-motion` is enabled.
 - `toast.js` — Toast notification stack module: exports `showToast({ type, title, message, duration })` with max-3 collapsed/expanded stacking, hover/focus timer pause, `aria-live` / `role="alert"` accessibility, and `pathLength="1"` SVG draw icons.
-- `alignment.js` — Alignment algorithm module: exports `needlemanWunsch` (global) and `smithWaterman` (local), returning matrices, scores, aligned sequences, traceback paths, and (for local) `startCell` / `endCell`.
-- `tests/alignment.test.js` — Unit tests for `needlemanWunsch` and `smithWaterman` run with `npm test` (`node --test`).
+- `alignment.js` — Alignment algorithm module: exports `needlemanWunsch` (global), `smithWaterman` (local), and `explainCell` (per-cell candidate calculation and winner).
+- `tests/alignment.test.js` — Unit tests for `needlemanWunsch`, `smithWaterman`, and `explainCell` run with `npm test` (`node --test`).
 - `background.js` — Ambient canvas animation module: exports `initBackground()`, `updateBackground(seq1, seq2)`, and `pulseBackground(bases)` using CSS variable colors, `requestAnimationFrame`, `devicePixelRatio` cap, `document.hidden` pause, and reduced-motion support.
 - `package.json` / `package-lock.json` — Vite project configuration and locked dev dependency (`vite`).
 - `.gitignore` — Excludes `node_modules`, `dist`, logs, and editor files from Git.
@@ -134,8 +146,8 @@ Tracking the 10 transitions from the reel:
 
 - [x] Step 13 app shell (top navigation and landing page, current tool becomes the New Analysis page)
 - [x] Smith-Waterman
-- [ ] Explain-this-cell on hover
-- [ ] Play, pause and next-step controls
+- [x] Explain-this-cell on hover
+- [x] Play, pause and next-step controls
 - [x] Results cards
 - [ ] Recent analyses saved in the browser
 - [x] Sample library (one-click example chips)

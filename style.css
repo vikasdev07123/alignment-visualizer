@@ -1376,6 +1376,25 @@ select:focus {
   font-weight: 700;
 }
 
+.matrix-table.step-matrix td:not(.cell-unrevealed) {
+  cursor: pointer;
+}
+
+.matrix-table.step-matrix td.cell-inspected {
+  position: relative;
+  z-index: 3;
+  outline: 2px solid var(--primary-text);
+  outline-offset: -2px;
+}
+
+.matrix-table.step-matrix td:focus-visible {
+  position: relative;
+  z-index: 4;
+  outline: 2px solid var(--primary-text);
+  outline-offset: -1px;
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--primary) 26%, transparent);
+}
+
 .alignment-actions {
   margin-top: 0.9rem;
 }

@@ -199,6 +199,21 @@ function renderStepState(index) {
       ? `${state.result.endCell[0]},${state.result.endCell[1]}`
       : null;
 
+  // If the previously inspected cell is no longer visible (e.g. user scrubbed back), clear inspection.
+  if (
+    state.inspectedCell &&
+    !isCellVisibleAtStep(state, state.inspectedCell.row, state.inspectedCell.col)
+  ) {
+    state.inspectedCell = null;
+  }
+
+  const inspectedKey = state.inspectedCell
+    ? `${state.inspectedCell.row},${state.inspectedCell.col}`
+    : null;
+  const activeSourceKeys = state.inspectedCell
+    ? getSourceKeys(state.inspectedCell.row, state.inspectedCell.col)
+    : sourceKeys;
+
   for (let i = 0; i < rows; i++) {
     for (let j = 0; j < cols; j++) {
       const key = `${i},${j}`;
@@ -226,14 +241,18 @@ function renderStepState(index) {
       if (endKey && key === endKey && isVisible && (step.type === 'traceback' || step.type === 'done')) {
         classes.push('cell-end');
       }
-      if (sourceKeys.has(key)) {
+      if (activeSourceKeys.has(key)) {
         classes.push('cell-source');
       }
       if (key === activeKey) {
         classes.push('cell-active');
       }
+      if (key === inspectedKey) {
+        classes.push('cell-inspected');
+      }
 
       td.className = classes.join(' ');
+      td.setAttribute('tabindex', key === state.focusedKey ? '0' : '-1');
     }
   }
 
@@ -256,7 +275,23 @@ function renderStepState(index) {
     state.playBtn.setAttribute('aria-label', 'Play');
   }
 
-  renderExplanationForStep(state, step);
+  if (state.inspectedCell) {
+    const info = explainCell(
+      state.result,
+      state.seq1,
+      state.seq2,
+      state.inspectedCell.row,
+      state.inspectedCell.col,
+      state.match,
+      state.mismatch,
+      state.gap,
+      state.mode
+    );
+    state.explainEl.setAttribute('aria-live', state.playing ? 'off' : 'polite');
+    renderCellExplanationContent(state.explainEl, info);
+  } else {
+    renderExplanationForStep(state, step);
+  }
 
   // Show odometer score, stat cards, and aligned sequence decode ONLY on the final step.
   if (step.type === 'done') {
@@ -313,6 +348,150 @@ function renderStepState(index) {
     state.statsHost.innerHTML = '';
     state.alignmentHost.innerHTML = '';
   }
+}
+
+function isCellVisibleAtStep(state, row, col) {
+  if (row === 0 || col === 0) return true;
+  const step = state.steps[state.stepIndex];
+  if (step.type === 'traceback' || step.type === 'done') return true;
+  if (step.type === 'init') return false;
+  const bodyOrder = (row - 1) * state.seq2.length + col;
+  return bodyOrder <= state.stepIndex;
+}
+
+function setRovingFocus(state, row, col) {
+  const nextKey = `${row},${col}`;
+  const prevTd = state.cellElements.get(state.focusedKey);
+  const nextTd = state.cellElements.get(nextKey);
+  if (prevTd) {
+    prevTd.setAttribute('tabindex', '-1');
+  }
+  state.focusedKey = nextKey;
+  if (nextTd) {
+    nextTd.setAttribute('tabindex', '0');
+  }
+  return nextTd;
+}
+
+function updateInspectionView(state) {
+  const step = state.steps[state.stepIndex];
+  const stepSourceKeys = step.type === 'cell' ? getSourceKeys(step.row, step.col) : new Set();
+  const activeSourceKeys = state.inspectedCell
+    ? getSourceKeys(state.inspectedCell.row, state.inspectedCell.col)
+    : stepSourceKeys;
+  const inspectedKey = state.inspectedCell
+    ? `${state.inspectedCell.row},${state.inspectedCell.col}`
+    : null;
+
+  for (const [key, td] of state.cellElements.entries()) {
+    td.classList.toggle('cell-source', activeSourceKeys.has(key));
+    td.classList.toggle('cell-inspected', key === inspectedKey);
+  }
+
+  if (state.inspectedCell) {
+    const info = explainCell(
+      state.result,
+      state.seq1,
+      state.seq2,
+      state.inspectedCell.row,
+      state.inspectedCell.col,
+      state.match,
+      state.mismatch,
+      state.gap,
+      state.mode
+    );
+    state.explainEl.setAttribute('aria-live', state.playing ? 'off' : 'polite');
+    renderCellExplanationContent(state.explainEl, info);
+  } else {
+    renderExplanationForStep(state, step);
+  }
+}
+
+function attachGridInteractions(state) {
+  const table = state.table;
+  const rows = state.result.matrix.length;
+  const cols = state.result.matrix[0].length;
+
+  table.addEventListener('pointerover', (event) => {
+    const td = event.target.closest('td[data-row][data-col]');
+    if (!td || !table.contains(td)) return;
+
+    const row = Number(td.dataset.row);
+    const col = Number(td.dataset.col);
+    if (!isCellVisibleAtStep(state, row, col)) return;
+
+    state.inspectedCell = { row, col };
+    updateInspectionView(state);
+  });
+
+  table.addEventListener('pointerleave', () => {
+    if (state.inspectedCell !== null) {
+      state.inspectedCell = null;
+      updateInspectionView(state);
+    }
+  });
+
+  table.addEventListener('click', (event) => {
+    const td = event.target.closest('td[data-row][data-col]');
+    if (!td || !table.contains(td)) return;
+
+    const row = Number(td.dataset.row);
+    const col = Number(td.dataset.col);
+    if (!isCellVisibleAtStep(state, row, col)) return;
+
+    setRovingFocus(state, row, col);
+    state.inspectedCell = { row, col };
+    updateInspectionView(state);
+  });
+
+  table.addEventListener('focusin', (event) => {
+    const td = event.target.closest('td[data-row][data-col]');
+    if (!td || !table.contains(td)) return;
+
+    const row = Number(td.dataset.row);
+    const col = Number(td.dataset.col);
+    setRovingFocus(state, row, col);
+
+    if (isCellVisibleAtStep(state, row, col)) {
+      state.inspectedCell = { row, col };
+      updateInspectionView(state);
+    }
+  });
+
+  table.addEventListener('focusout', (event) => {
+    if (event.relatedTarget && table.contains(event.relatedTarget)) {
+      return;
+    }
+    if (state.inspectedCell !== null) {
+      state.inspectedCell = null;
+      updateInspectionView(state);
+    }
+  });
+
+  table.addEventListener('keydown', (event) => {
+    const td = event.target.closest('td[data-row][data-col]');
+    if (!td || !table.contains(td)) return;
+
+    let dRow = 0;
+    let dCol = 0;
+    if (event.key === 'ArrowUp') dRow = -1;
+    else if (event.key === 'ArrowDown') dRow = 1;
+    else if (event.key === 'ArrowLeft') dCol = -1;
+    else if (event.key === 'ArrowRight') dCol = 1;
+    else return;
+
+    event.preventDefault();
+
+    const nextRow = Number(td.dataset.row) + dRow;
+    const nextCol = Number(td.dataset.col) + dCol;
+    if (nextRow < 0 || nextRow >= rows || nextCol < 0 || nextCol >= cols) return;
+    if (!isCellVisibleAtStep(state, nextRow, nextCol)) return;
+
+    const nextTd = setRovingFocus(state, nextRow, nextCol);
+    if (nextTd) {
+      nextTd.focus();
+    }
+  });
 }
 
 function getStepDelayMs(step, speed) {
@@ -932,17 +1111,33 @@ function renderMatrix(seq1, seq2, matrix, isStepMatrix = false) {
 
   const table = document.createElement('table');
   table.className = isStepMatrix ? 'matrix-table step-matrix' : 'matrix-table';
+  if (isStepMatrix) {
+    table.setAttribute('role', 'grid');
+    table.setAttribute('aria-label', 'Sequence alignment scoring matrix');
+  }
 
   const cellElements = new Map();
 
   // Top header row: blank corner, blank gap column header, then each letter of seq2.
   const thead = document.createElement('thead');
   const headerRow = document.createElement('tr');
-  headerRow.appendChild(document.createElement('th'));
-  headerRow.appendChild(document.createElement('th'));
+  if (isStepMatrix) {
+    headerRow.setAttribute('role', 'row');
+  }
+  const cornerTh = document.createElement('th');
+  const gapTh = document.createElement('th');
+  if (isStepMatrix) {
+    cornerTh.setAttribute('role', 'columnheader');
+    gapTh.setAttribute('role', 'columnheader');
+  }
+  headerRow.appendChild(cornerTh);
+  headerRow.appendChild(gapTh);
 
   for (const char of seq2) {
     const th = document.createElement('th');
+    if (isStepMatrix) {
+      th.setAttribute('role', 'columnheader');
+    }
     th.appendChild(createBaseTile(char));
     headerRow.appendChild(th);
   }
@@ -953,8 +1148,14 @@ function renderMatrix(seq1, seq2, matrix, isStepMatrix = false) {
   const tbody = document.createElement('tbody');
   for (let i = 0; i < matrix.length; i++) {
     const row = document.createElement('tr');
+    if (isStepMatrix) {
+      row.setAttribute('role', 'row');
+    }
 
     const rowHeader = document.createElement('th');
+    if (isStepMatrix) {
+      rowHeader.setAttribute('role', 'rowheader');
+    }
     if (i > 0) {
       rowHeader.appendChild(createBaseTile(seq1[i - 1]));
     }
@@ -965,7 +1166,10 @@ function renderMatrix(seq1, seq2, matrix, isStepMatrix = false) {
       td.textContent = matrix[i][j];
       td.dataset.row = i;
       td.dataset.col = j;
-      if (!isStepMatrix) {
+      if (isStepMatrix) {
+        td.setAttribute('role', 'gridcell');
+        td.setAttribute('tabindex', i === 0 && j === 0 ? '0' : '-1');
+      } else {
         td.style.setProperty('--cell-delay', `${Math.min((i + j) * 40, 1500)}ms`);
       }
 
@@ -1081,6 +1285,8 @@ function handleAlignClick() {
     timerId: null,
     hasShownDoneToast: false,
     lastRenderedDone: false,
+    inspectedCell: null,
+    focusedKey: '0,0',
     statsHost,
     explainEl,
     table,
@@ -1088,6 +1294,8 @@ function handleAlignClick() {
     alignmentHost,
     ...controls,
   };
+
+  attachGridInteractions(playerState);
 
   controls.playBtn.addEventListener('click', () => {
     if (playerState.playing) {
