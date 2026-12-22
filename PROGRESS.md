@@ -80,14 +80,27 @@ Entries are listed oldest first from `git log --oneline --reverse`:
     - Rebuilt `:root[data-theme="dark"]` with a refined navy palette (`#0B1220` / `#111A2E` / `#16223A` / `#4F7DF3` with AA-contrast `#081020` button text and `#6B93FF` accent text, translucent base tints, cyan traceback glow, and `color-scheme: dark`), eliminated hardcoded light colors across every component, added a pre-paint inline `<head>` script in `index.html` to prevent theme flash (persisted in `localStorage` with `prefers-color-scheme` fallback), added a sun/moon toggle button with View Transitions circular `clip-path` wipe from the button center, and updated `background.js` to listen for `themechange` and switch between additive (`lighter`, max `0.35`) in dark and normal (`source-over`, max `0.22`) in light without restarting the loop.
     - How to check it: Click the moon icon in the top-right nav bar — a smooth circular wipe should expand from the button across the entire page into dark mode (with the icon rotating/scaling to a sun). Check both **Home** and **New Analysis** (live preview card, matrix, match cells, path glow, odometer, aligned tiles, inputs, toasts, and ambient canvas orbs), then refresh the page to confirm zero flash of the wrong theme.
 
+19. **`0501df4` — Phase 12: Smith-Waterman local alignment and tests**
+    - Exported `smithWaterman(seq1, seq2, match, mismatch, gap)` from `alignment.js` (0-floored cells, max-score `endCell`, traceback stopping at `0`, `startCell`, empty result on score `0`), wired it into `#align-btn` with `endCell` highlight, 1-based aligned positions, friendly zero-score message, updated the Home tile to **Global and local alignment** (`Ready`), added `"test": "node --test"` in `package.json`, and wrote 6 passing unit tests in `tests/alignment.test.js`.
+    - How to check it: Select **Smith-Waterman (local)** with `TGTTACGG` / `GGTTGACTA` (`3, -3, -2`) and click **Align** — score rolls to `13`, the highest cell gets an extra green outline, the local path glows, and the aligned result shows `GTT-AC` over `GTTGAC` with positions. Try `AAAA` / `TTTT` (`1, -1, -2`) to see `"No local similarity found with these settings."`. Run `npm test` to confirm all 6 tests pass.
+
+20. **`fa58a98` — Phase 12: results stat cards**
+    - Added a staggered 6-card summary row above the matrix (`Score` odometer, `Identity %` to one decimal, `Length`, `Matches`, `Mismatches`, `Gaps`) using `tabular-nums` and theme-aware raised surfaces, and removed the duplicate `Matches / Mismatches / Gaps` summary line and old standalone score line.
+    - How to check it: Click **Align** — 6 crisp cards fade and rise smoothly above the matrix (Score rolling via odometer), adapting cleanly between light and dark themes (`6` columns on desktop, `3` on tablet, `2` on phone) with no duplicate summary line below.
+
+21. **`c177408` — Phase 12: example chips**
+    - Added 5 keyboard-accessible pill buttons (`Identical`, `One gap`, `Mismatches`, `Local hidden match`, `RNA pair`) above the sequence textareas on **New Analysis** that fill both sequences, scoring inputs, and algorithm, update the colored previews and canvas orbs, and show an `"Example loaded"` info toast.
+    - How to check it: Click **Local hidden match** on **New Analysis** — sequences update to `TGTTACGG` / `GGTTGACTA`, algorithm switches to Smith-Waterman, scoring becomes `3, -3, -2`, previews and background orbs update immediately, and a blue info toast appears. Press `Tab` across the chips to confirm clear focus rings.
+
 ## Files
 
-- `index.html` — Page structure and semantic markup: background canvas, header, sequence textareas with preview divs and legend, scoring inputs, algorithm dropdown, **Align** button, empty `#result-area`, and links to `style.css` and `/main.js`.
-- `style.css` — All visual styling and CSS animations: `:root` dark navy theme and base color variables, card/grid/flex layout, mobile breakpoint (`600px`), `.base` tiles, matrix table styles, match-cell `color-mix()` tints, `cell-pop` / `path-glow` / `card-in` / `tile-pop` / `fade-in` keyframes, button micro-interactions, and `prefers-reduced-motion` rules.
-- `main.js` — UI controller: sequence cleaning, incremental color-coded previews, invalid-character warnings, background syncing, hash router (`#home` / `#analysis`), **Align** click handler, matrix and alignment DOM rendering, path glow class assignment, and `countUp` score animation.
+- `index.html` — Page structure and semantic markup: pre-paint theme script, background canvas, sticky nav with theme toggle, Home hero with live preview card and 4 tiles, New Analysis tool with example chips, sequence textareas with preview divs and legend, scoring inputs, algorithm dropdown, **Align** button, and `#result-area`.
+- `style.css` — All visual styling and CSS animations: `:root` light theme and `:root[data-theme="dark"]` palette, View Transitions wipe rules, responsive layouts, `.base` tiles, stat cards, example chips, matrix table, animations, toast stack, and `prefers-reduced-motion` rules.
+- `main.js` — UI controller: sequence cleaning, incremental previews, invalid-character warnings, theme toggle + circular wipe, background syncing, hash router, example chip loader, **Align** handler (global & local), stat cards, odometer, matrix/alignment DOM rendering, text decode, copy button, and toast triggers.
 - `preview.js` — Home hero live matrix preview module: computes `needlemanWunsch('GATTACA', 'GATACA', 1, -1, -2)`, loops wave → path glow → hold → fade-out, and pauses when hidden, off-screen (`IntersectionObserver`), or when `prefers-reduced-motion` is enabled.
 - `toast.js` — Toast notification stack module: exports `showToast({ type, title, message, duration })` with max-3 collapsed/expanded stacking, hover/focus timer pause, `aria-live` / `role="alert"` accessibility, and `pathLength="1"` SVG draw icons.
-- `alignment.js` — Alignment algorithm module: exports `needlemanWunsch(seq1, seq2, match, mismatch, gap)` returning `{ matrix, score, alignedSeq1, alignedSeq2, path }`.
+- `alignment.js` — Alignment algorithm module: exports `needlemanWunsch` (global) and `smithWaterman` (local), returning matrices, scores, aligned sequences, traceback paths, and (for local) `startCell` / `endCell`.
+- `tests/alignment.test.js` — Unit tests for `needlemanWunsch` and `smithWaterman` run with `npm test` (`node --test`).
 - `background.js` — Ambient canvas animation module: exports `initBackground()`, `updateBackground(seq1, seq2)`, and `pulseBackground(bases)` using CSS variable colors, `requestAnimationFrame`, `devicePixelRatio` cap, `document.hidden` pause, and reduced-motion support.
 - `package.json` / `package-lock.json` — Vite project configuration and locked dev dependency (`vite`).
 - `.gitignore` — Excludes `node_modules`, `dist`, logs, and editor files from Git.
@@ -96,12 +109,11 @@ Entries are listed oldest first from `git log --oneline --reverse`:
 
 ## Known Limits
 
-- **Smith-Waterman is not implemented yet**: selecting `Smith-Waterman (local)` displays `"Smith-Waterman coming soon"`.
-- **No FASTA upload**: sequences must be pasted or typed into the textareas.
-- **No export**: alignments and matrices cannot be downloaded or exported yet.
+- **No FASTA upload**: sequences must be pasted or typed into the textareas (or loaded from the 5 built-in example chips).
+- **No export**: alignments and matrices can be copied to clipboard, but cannot be downloaded as files yet.
 - **DNA and RNA letters only**: preview validation accepts only `A`, `T`, `G`, `C`, and `U` (other characters show a warning and neutral style; no protein/amino acid support or BLOSUM62).
-- **No automated test suite or README yet**: checks so far were run ad-hoc with Node, and there is no `README.md`.
-- **Visual browser check pending on Phase 7**: automated browser verification could not connect because Chrome remote debugging was not enabled; Phase 7 is marked as committed and needs a manual visual check.
+- **No README yet**: project documentation currently lives in `PROGRESS.md`.
+- **Visual browser check pending on recent UI steps**: automated Chrome verification could not connect because Chrome remote debugging is not enabled; please inspect the rendered UI in your browser at `http://localhost:5173/`.
 
 ## Motion Checklist
 
@@ -121,12 +133,12 @@ Tracking the 10 transitions from the reel:
 ## Next
 
 - [x] Step 13 app shell (top navigation and landing page, current tool becomes the New Analysis page)
-- [ ] Smith-Waterman
+- [x] Smith-Waterman
 - [ ] Explain-this-cell on hover
 - [ ] Play, pause and next-step controls
-- [ ] Results cards
+- [x] Results cards
 - [ ] Recent analyses saved in the browser
-- [ ] Sample library
+- [x] Sample library (one-click example chips)
 - [ ] Global vs local comparison
 - [ ] FASTA upload and export
 - [ ] Protein and BLOSUM62
