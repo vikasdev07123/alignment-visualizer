@@ -100,9 +100,21 @@ Entries are listed oldest first from `git log --oneline --reverse`:
     - Replaced the automatic matrix wave on **New Analysis** with a step player driven by a pure `renderStepState(index)` function: initialization → body cells row by row → traceback path → final step with stat cards, odometer, aligned text decode, and one-time success toast. Added Play/Pause/Replay, Prev, Next, Reset, Skip, speed slider (`0.25x`–`4x`), scrubber with `"Step N of M"`, pulsing active cell with dashed source outlines, readable explanation panel (`aria-live="polite"` only while paused), and reduced-motion jump to the final step.
     - How to check it: Click **Align** — the matrix fills step by step while the active cell pulses and its 3 source cells show dashed outlines; click **Pause**, scrub backward and forward, click **Prev** / **Next**, adjust speed, and confirm the stat cards, odometer, aligned result, and toast appear at the final step.
 
-24. **Phase 13: explain on hover and keyboard**
+24. **`096fe68` — Phase 13: explain on hover and keyboard**
     - Added pointer hover, click/tap, and keyboard inspection to the scoring matrix (`role="grid"` with roving `tabindex="0"` on one cell and arrow-key navigation), showing any visible cell's `explainCell` calculation and dashed source outlines in the explanation panel without changing the current step.
     - How to check it: Pause or finish an alignment, hover over (or tap) any revealed matrix cell to inspect its calculation and dashed neighbors, move away to return to the current step, then `Tab` into the matrix and press Arrow keys to move cell-to-cell while watching the explanation panel follow focus.
+
+25. **`3806d44` — Phase 14: history logic and tests**
+    - Created `history.js` exporting pure storage-injected helpers (`loadHistory`, `addEntry`, `removeEntry`, `restoreEntry`, `clearHistory`) using key `"av.history.v1"`, versioned JSON, `try/catch` protection with per-storage in-memory fallback, deduplication moving repeats to the top, and a 20-item cap; added 7 unit tests in `tests/history.test.js` (`17/17` total passing).
+    - How to check it: Run `npm test` — all 17 tests pass including dedupe, 20-item cap, remove/restore at old index, corrupted JSON, and blocked storage fallback.
+
+26. **`55318f3` — Phase 14: recent analyses list with delete collapse and undo**
+    - Extended `showToast` with optional `action: { label, onClick }`, saved completed alignments to `localStorage` on the final step, and added the **Recent analyses** list on **Home** with mini colored base tiles, Global/Local badge, score, identity %, `Intl.RelativeTimeFormat` timestamps (refreshed every minute), empty state, **Clear all**, `grid-template-rows: 1fr → 0fr` delete collapse, 5-second **Undo** toasts, and `prefers-reduced-motion` support.
+    - How to check it: Run an alignment on **New Analysis**, return to **Home**, and you should see your card under **Recent analyses** with mini colored tiles and timestamp. Click a card to reopen and re-run it; click the trash icon (hover or Tab to reveal) to watch it collapse smoothly and click **Undo** in the toast to restore it at its old position.
+
+27. **Phase 14: swipe actions**
+    - Added pointer-event horizontal swipe (`touch-action: pan-y`) on each recent-analysis card: drag left past `80px` to snap open and reveal the red **Delete** button, past `140px` to delete immediately with collapse and undo, release earlier to spring back, and tap/click outside to close. Keyboard and trash-button delete remain available.
+    - How to check it: On **Home**, drag a history card left slightly and release to watch it spring back; drag past `80px` to reveal **Delete** (click outside to close); drag past `140px` to delete immediately with the **Undo** toast.
 
 ## Files
 
@@ -112,7 +124,9 @@ Entries are listed oldest first from `git log --oneline --reverse`:
 - `preview.js` — Home hero live matrix preview module: computes `needlemanWunsch('GATTACA', 'GATACA', 1, -1, -2)`, loops wave → path glow → hold → fade-out, and pauses when hidden, off-screen (`IntersectionObserver`), or when `prefers-reduced-motion` is enabled.
 - `toast.js` — Toast notification stack module: exports `showToast({ type, title, message, duration })` with max-3 collapsed/expanded stacking, hover/focus timer pause, `aria-live` / `role="alert"` accessibility, and `pathLength="1"` SVG draw icons.
 - `alignment.js` — Alignment algorithm module: exports `needlemanWunsch` (global), `smithWaterman` (local), and `explainCell` (per-cell candidate calculation and winner).
+- `history.js` — Recent analyses storage module: exports `loadHistory`, `addEntry`, `removeEntry`, `restoreEntry`, and `clearHistory` with versioned JSON, deduplication, 20-item cap, and in-memory fallback.
 - `tests/alignment.test.js` — Unit tests for `needlemanWunsch`, `smithWaterman`, and `explainCell` run with `npm test` (`node --test`).
+- `tests/history.test.js` — Unit tests for `history.js` using a fake in-memory storage.
 - `background.js` — Ambient canvas animation module: exports `initBackground()`, `updateBackground(seq1, seq2)`, and `pulseBackground(bases)` using CSS variable colors, `requestAnimationFrame`, `devicePixelRatio` cap, `document.hidden` pause, and reduced-motion support.
 - `package.json` / `package-lock.json` — Vite project configuration and locked dev dependency (`vite`).
 - `.gitignore` — Excludes `node_modules`, `dist`, logs, and editor files from Git.
@@ -137,10 +151,10 @@ Tracking the 10 transitions from the reel:
 4. **Drag lift** — recent analyses — *planned*
 5. **Avatar fan-out** — skipped (no avatars)
 6. **Toast stack** — messages — **done**
-7. **Swipe actions** — recent analyses — *planned*
+7. **Swipe actions** — recent analyses — **done**
 8. **Checkmark draw** — success toast — **done**
 9. **Carousel depth** — sample library — *planned*
-10. **Delete collapse** — recent analyses — *planned*
+10. **Delete collapse** — recent analyses — **done**
 
 ## Next
 
@@ -149,12 +163,18 @@ Tracking the 10 transitions from the reel:
 - [x] Explain-this-cell on hover
 - [x] Play, pause and next-step controls
 - [x] Results cards
-- [ ] Recent analyses saved in the browser
+- [x] Recent analyses saved in the browser
 - [x] Sample library (one-click example chips)
 - [ ] Global vs local comparison
 - [ ] FASTA upload and export
 - [ ] Protein and BLOSUM62
 - [ ] README, tests, GitHub and deploy
+- [ ] C2 Sample Library page (carousel depth, drag lift)
+- [ ] D global vs local side by side
+- [ ] Release (README, accessibility check, GitHub, deploy)
+- [ ] E FASTA upload and export
+- [ ] F protein and BLOSUM62
+- [ ] G Learn Algorithms page
 
 ## How to Run
 

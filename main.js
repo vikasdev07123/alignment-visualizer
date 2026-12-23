@@ -1708,12 +1708,128 @@ function deleteHistoryCard(entry, liEl) {
   });
 }
 
+let openSwipeCard = null;
+
+function closeOpenSwipeCard() {
+  if (!openSwipeCard) return;
+  openSwipeCard.style.transform = '';
+  openSwipeCard.classList.remove('is-swipe-open', 'is-dragging');
+  openSwipeCard = null;
+}
+
+function attachSwipeHandlers(card, entry, li) {
+  const OPEN_THRESHOLD = 80;
+  const DELETE_THRESHOLD = 140;
+  const OPEN_OFFSET = -92;
+
+  let startX = 0;
+  let startY = 0;
+  let currentDx = 0;
+  let pointerId = null;
+  let isHorizontalDrag = false;
+  let suppressClick = false;
+
+  card.addEventListener('pointerdown', (event) => {
+    if (event.pointerType === 'mouse' && event.button !== 0) return;
+    if (event.target.closest('.history-delete-btn')) return;
+
+    if (openSwipeCard && openSwipeCard !== card) {
+      closeOpenSwipeCard();
+    }
+
+    pointerId = event.pointerId;
+    startX = event.clientX;
+    startY = event.clientY;
+    currentDx = card.classList.contains('is-swipe-open') ? OPEN_OFFSET : 0;
+    isHorizontalDrag = false;
+    suppressClick = false;
+  });
+
+  card.addEventListener('pointermove', (event) => {
+    if (pointerId !== event.pointerId) return;
+
+    const dx = event.clientX - startX;
+    const dy = event.clientY - startY;
+
+    if (!isHorizontalDrag) {
+      if (Math.abs(dy) > 10 && Math.abs(dy) > Math.abs(dx)) {
+        // User is scrolling vertically; bail out of swipe.
+        pointerId = null;
+        return;
+      }
+      if (Math.abs(dx) > 8) {
+        isHorizontalDrag = true;
+        suppressClick = true;
+        card.classList.add('is-dragging');
+        if (card.setPointerCapture) {
+          try {
+            card.setPointerCapture(pointerId);
+          } catch {
+            // Ignore capture errors.
+          }
+        }
+      } else {
+        return;
+      }
+    }
+
+    const baseOffset = card.classList.contains('is-swipe-open') ? OPEN_OFFSET : 0;
+    const raw = baseOffset + dx;
+    currentDx = Math.min(0, Math.max(-185, raw));
+    card.style.transform = `translateX(${currentDx}px)`;
+  });
+
+  const endDrag = (event) => {
+    if (pointerId !== event.pointerId) return;
+    pointerId = null;
+
+    if (!isHorizontalDrag) return;
+    card.classList.remove('is-dragging');
+
+    if (currentDx <= -DELETE_THRESHOLD) {
+      openSwipeCard = null;
+      card.style.transform = 'translateX(-100%)';
+      deleteHistoryCard(entry, li);
+      return;
+    }
+
+    if (currentDx <= -OPEN_THRESHOLD) {
+      card.classList.add('is-swipe-open');
+      card.style.transform = `translateX(${OPEN_OFFSET}px)`;
+      openSwipeCard = card;
+    } else {
+      card.classList.remove('is-swipe-open');
+      card.style.transform = '';
+      if (openSwipeCard === card) {
+        openSwipeCard = null;
+      }
+    }
+  };
+
+  card.addEventListener('pointerup', endDrag);
+  card.addEventListener('pointercancel', endDrag);
+
+  // Prevent opening the analysis when finishing a swipe drag.
+  card.addEventListener(
+    'click',
+    (event) => {
+      if (suppressClick) {
+        suppressClick = false;
+        event.preventDefault();
+        event.stopPropagation();
+      }
+    },
+    true
+  );
+}
+
 function renderHistoryList({ stagger = false, animateId = null } = {}) {
   const listEl = document.getElementById('history-list');
   const emptyEl = document.getElementById('history-empty');
   const clearBtn = document.getElementById('clear-history-btn');
   if (!listEl || !emptyEl || !clearBtn) return;
 
+  openSwipeCard = null;
   const items = loadHistory(window.localStorage);
   listEl.innerHTML = '';
 
@@ -1736,6 +1852,20 @@ function renderHistoryList({ stagger = false, animateId = null } = {}) {
     const inner = document.createElement('div');
     inner.className = 'history-item-inner';
 
+    const swipeWrap = document.createElement('div');
+    swipeWrap.className = 'history-swipe-wrap';
+
+    const swipeDeleteBtn = document.createElement('button');
+    swipeDeleteBtn.type = 'button';
+    swipeDeleteBtn.className = 'history-swipe-action';
+    swipeDeleteBtn.setAttribute('aria-label', `Delete analysis ${entry.seq1} vs ${entry.seq2}`);
+    swipeDeleteBtn.setAttribute('tabindex', '-1');
+    swipeDeleteBtn.textContent = 'Delete';
+    swipeDeleteBtn.addEventListener('click', () => {
+      closeOpenSwipeCard();
+      deleteHistoryCard(entry, li);
+    });
+
     const card = document.createElement('div');
     card.className = 'history-card';
 
@@ -1743,7 +1873,13 @@ function renderHistoryList({ stagger = false, animateId = null } = {}) {
     openBtn.type = 'button';
     openBtn.className = 'history-open-btn';
     openBtn.setAttribute('aria-label', `Open analysis ${entry.seq1} vs ${entry.seq2}`);
-    openBtn.addEventListener('click', () => openHistoryEntry(entry));
+    openBtn.addEventListener('click', () => {
+      if (card.classList.contains('is-swipe-open')) {
+        closeOpenSwipeCard();
+        return;
+      }
+      openHistoryEntry(entry);
+    });
 
     const seqsWrap = document.createElement('div');
     seqsWrap.className = 'history-seqs';
@@ -1784,7 +1920,9 @@ function renderHistoryList({ stagger = false, animateId = null } = {}) {
     });
 
     card.append(openBtn, deleteBtn);
-    inner.appendChild(card);
+    attachSwipeHandlers(card, entry, li);
+    swipeWrap.append(swipeDeleteBtn, card);
+    inner.appendChild(swipeWrap);
     li.appendChild(inner);
     listEl.appendChild(li);
   });
@@ -1824,6 +1962,12 @@ function initHistorySection() {
       });
     });
   }
+
+  document.addEventListener('pointerdown', (event) => {
+    if (openSwipeCard && !openSwipeCard.closest('.history-swipe-wrap')?.contains(event.target)) {
+      closeOpenSwipeCard();
+    }
+  });
 
   renderHistoryList({ stagger: true });
   setInterval(refreshRelativeTimes, 60000);
