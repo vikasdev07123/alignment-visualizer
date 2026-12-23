@@ -112,9 +112,21 @@ Entries are listed oldest first from `git log --oneline --reverse`:
     - Extended `showToast` with optional `action: { label, onClick }`, saved completed alignments to `localStorage` on the final step, and added the **Recent analyses** list on **Home** with mini colored base tiles, Global/Local badge, score, identity %, `Intl.RelativeTimeFormat` timestamps (refreshed every minute), empty state, **Clear all**, `grid-template-rows: 1fr → 0fr` delete collapse, 5-second **Undo** toasts, and `prefers-reduced-motion` support.
     - How to check it: Run an alignment on **New Analysis**, return to **Home**, and you should see your card under **Recent analyses** with mini colored tiles and timestamp. Click a card to reopen and re-run it; click the trash icon (hover or Tab to reveal) to watch it collapse smoothly and click **Undo** in the toast to restore it at its old position.
 
-27. **Phase 14: swipe actions**
+27. **`f93335b` — Phase 14: swipe actions**
     - Added pointer-event horizontal swipe (`touch-action: pan-y`) on each recent-analysis card: drag left past `80px` to snap open and reveal the red **Delete** button, past `140px` to delete immediately with collapse and undo, release earlier to spring back, and tap/click outside to close. Keyboard and trash-button delete remain available.
     - How to check it: On **Home**, drag a history card left slightly and release to watch it spring back; drag past `80px` to reveal **Delete** (click outside to close); drag past `140px` to delete immediately with the **Undo** toast.
+
+28. **`e34269a` — Phase 15: shared samples data and tests**
+    - Created `samples.js` as the single source of truth with 8 curated DNA/RNA examples (no scores in descriptions), updated **New Analysis** quick chips to render from `SAMPLES.slice(0, 5)`, and added `tests/samples.test.js` (`19/19` total tests passing).
+    - How to check it: Run `npm test` — all 19 tests pass (valid letters, DNA/RNA consistency, numeric scoring, local samples score > 0). Open **New Analysis** to confirm the 5 chips still work identically.
+
+29. **`a1493a9` — Phase 15: sample library page with depth carousel**
+    - Added **Sample Library** (`#library`) nav link and page using the existing router, created `carousel.js` displaying all 8 samples with live computed scores & identity %, mini colored base tiles (truncated at 14 letters), **Load in analysis** buttons, CSS 3D depth driven by `--offset` / `--abs`, prev/next arrows, dot indicators, keyboard Left/Right support, `tabindex="-1"` on inactive slide buttons, and flat `scroll-snap` layout for `prefers-reduced-motion`.
+    - How to check it: Click **Sample Library** in the nav — you should see the 3D fanned card deck. Click side cards, arrows, dots, or press Left/Right arrow keys to move; click **Load in analysis** on the active card to jump into `#analysis` and run it.
+
+30. **Phase 15: drag with lift and finishing touches**
+    - Added pointer-event drag/swipe (`touch-action: pan-y`) to the carousel track: cards follow the pointer, the active card lifts (`scale(1.04)`, larger soft shadow, subtle `±3deg` velocity tilt), releasing snaps with velocity to the nearest card, and taps under `5px` still trigger clicks and buttons cleanly.
+    - How to check it: On **Sample Library**, drag the card track left and right — the active card should lift and tilt slightly with your motion and settle smoothly onto the nearest card when released. Quick-click **Load in analysis** to confirm taps still work without dragging, and resize to phone width (`80vw` cards, no page-level horizontal scroll).
 
 ## Files
 
@@ -125,8 +137,11 @@ Entries are listed oldest first from `git log --oneline --reverse`:
 - `toast.js` — Toast notification stack module: exports `showToast({ type, title, message, duration })` with max-3 collapsed/expanded stacking, hover/focus timer pause, `aria-live` / `role="alert"` accessibility, and `pathLength="1"` SVG draw icons.
 - `alignment.js` — Alignment algorithm module: exports `needlemanWunsch` (global), `smithWaterman` (local), and `explainCell` (per-cell candidate calculation and winner).
 - `history.js` — Recent analyses storage module: exports `loadHistory`, `addEntry`, `removeEntry`, `restoreEntry`, and `clearHistory` with versioned JSON, deduplication, 20-item cap, and in-memory fallback.
+- `samples.js` — Shared single source of truth exporting 8 curated DNA/RNA alignment examples used by both **New Analysis** chips and **Sample Library**.
+- `carousel.js` — Sample Library 3D depth carousel module with live computed scores/identity, keyboard/ARIA accessibility, and pointer-event drag with lift.
 - `tests/alignment.test.js` — Unit tests for `needlemanWunsch`, `smithWaterman`, and `explainCell` run with `npm test` (`node --test`).
 - `tests/history.test.js` — Unit tests for `history.js` using a fake in-memory storage.
+- `tests/samples.test.js` — Validation and algorithm smoke tests for `samples.js`.
 - `background.js` — Ambient canvas animation module: exports `initBackground()`, `updateBackground(seq1, seq2)`, and `pulseBackground(bases)` using CSS variable colors, `requestAnimationFrame`, `devicePixelRatio` cap, `document.hidden` pause, and reduced-motion support.
 - `package.json` / `package-lock.json` — Vite project configuration and locked dev dependency (`vite`).
 - `.gitignore` — Excludes `node_modules`, `dist`, logs, and editor files from Git.
@@ -148,12 +163,12 @@ Tracking the 10 transitions from the reel:
 1. **Dark mode wipe** — theme toggle — **done**
 2. **Number odometer** — score — **done**
 3. **Text decode** — aligned result — **done**
-4. **Drag lift** — recent analyses — *planned*
+4. **Drag lift** — sample library carousel — **done**
 5. **Avatar fan-out** — skipped (no avatars)
 6. **Toast stack** — messages — **done**
 7. **Swipe actions** — recent analyses — **done**
 8. **Checkmark draw** — success toast — **done**
-9. **Carousel depth** — sample library — *planned*
+9. **Carousel depth** — sample library — **done**
 10. **Delete collapse** — recent analyses — **done**
 
 ## Next
@@ -169,7 +184,7 @@ Tracking the 10 transitions from the reel:
 - [ ] FASTA upload and export
 - [ ] Protein and BLOSUM62
 - [ ] README, tests, GitHub and deploy
-- [ ] C2 Sample Library page (carousel depth, drag lift)
+- [x] C2 Sample Library page (carousel depth, drag lift)
 - [ ] D global vs local side by side
 - [ ] Release (README, accessibility check, GitHub, deploy)
 - [ ] E FASTA upload and export

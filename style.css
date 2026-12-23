@@ -947,9 +947,30 @@ main {
 }
 
 .carousel-card.is-active {
-  cursor: default;
+  cursor: grab;
   border-color: color-mix(in srgb, var(--primary) 38%, var(--border-subtle));
   box-shadow: var(--shadow-preview);
+}
+
+.carousel-track.is-dragging {
+  cursor: grabbing;
+}
+
+.carousel-track.is-dragging .carousel-card {
+  transition: box-shadow 180ms ease, border-color 180ms ease;
+}
+
+.carousel-card.is-lifted {
+  transform:
+    translateX(calc(var(--offset, 0) * 68%))
+    translateZ(28px)
+    rotateY(calc(var(--offset, 0) * -16deg))
+    rotateZ(var(--drag-tilt, 0deg))
+    scale(1.04);
+  box-shadow:
+    0 12px 24px rgba(15, 23, 42, 0.14),
+    0 32px 60px rgba(29, 78, 216, 0.22);
+  cursor: grabbing;
 }
 
 .carousel-card.is-far {

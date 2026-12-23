@@ -201,6 +201,130 @@ export function initSampleLibrary({ onLoadSample } = {}) {
     }
   });
 
+  // Pointer drag / swipe with velocity snapping and lifted active card
+  const reducedMotionQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
+  let dragPointerId = null;
+  let dragStartX = 0;
+  let dragStartY = 0;
+  let lastX = 0;
+  let lastTime = 0;
+  let velocity = 0; // px per ms
+  let isDragging = false;
+  let suppressClick = false;
+  let currentFraction = 0;
+
+  track.addEventListener('pointerdown', (event) => {
+    if (reducedMotionQuery.matches) return;
+    if (event.pointerType === 'mouse' && event.button !== 0) return;
+
+    dragPointerId = event.pointerId;
+    dragStartX = event.clientX;
+    dragStartY = event.clientY;
+    lastX = event.clientX;
+    lastTime = performance.now();
+    velocity = 0;
+    isDragging = false;
+    suppressClick = false;
+    currentFraction = 0;
+  });
+
+  track.addEventListener('pointermove', (event) => {
+    if (dragPointerId !== event.pointerId) return;
+
+    const dx = event.clientX - dragStartX;
+    const dy = event.clientY - dragStartY;
+
+    if (!isDragging) {
+      if (Math.abs(dy) > 10 && Math.abs(dy) > Math.abs(dx)) {
+        // Vertical scroll gesture; cancel horizontal drag.
+        dragPointerId = null;
+        return;
+      }
+      if (Math.abs(dx) < 5) {
+        // Movement under 5px counts as a tap/click, not a drag.
+        return;
+      }
+      isDragging = true;
+      suppressClick = true;
+      track.classList.add('is-dragging');
+      if (cardEls[activeIndex]) {
+        cardEls[activeIndex].classList.add('is-lifted');
+      }
+      if (track.setPointerCapture) {
+        try {
+          track.setPointerCapture(dragPointerId);
+        } catch {
+          // Ignore capture errors.
+        }
+      }
+    }
+
+    const now = performance.now();
+    const dt = Math.max(now - lastTime, 1);
+    const instantVelocity = (event.clientX - lastX) / dt;
+    velocity = velocity * 0.65 + instantVelocity * 0.35;
+    lastX = event.clientX;
+    lastTime = now;
+
+    // Tilt lifted card up to +-3deg based on horizontal velocity.
+    const tiltDeg = Math.max(-3, Math.min(3, velocity * 3.5));
+    if (cardEls[activeIndex]) {
+      cardEls[activeIndex].style.setProperty('--drag-tilt', `${tiltDeg.toFixed(2)}deg`);
+    }
+
+    const cardWidth = cardEls[activeIndex]?.offsetWidth || 320;
+    const spacing = Math.max(cardWidth * 0.68, 160);
+    currentFraction = dx / spacing;
+
+    // Slight resistance past the first/last slide.
+    if (
+      (activeIndex === 0 && currentFraction > 0) ||
+      (activeIndex === total - 1 && currentFraction < 0)
+    ) {
+      currentFraction *= 0.35;
+    }
+
+    updateSlides(currentFraction);
+  });
+
+  const endDrag = (event) => {
+    if (dragPointerId !== event.pointerId) return;
+    dragPointerId = null;
+
+    if (!isDragging) return;
+    isDragging = false;
+    track.classList.remove('is-dragging');
+
+    for (const card of cardEls) {
+      card.classList.remove('is-lifted');
+      card.style.removeProperty('--drag-tilt');
+    }
+
+    // Factor in horizontal velocity so quick flicks advance cleanly.
+    const momentumOffset = Math.max(-1.4, Math.min(1.4, velocity * 1.1));
+    const projected = activeIndex - currentFraction - momentumOffset;
+    const targetIndex = Math.max(0, Math.min(total - 1, Math.round(projected)));
+
+    currentFraction = 0;
+    goTo(targetIndex);
+  };
+
+  track.addEventListener('pointerup', endDrag);
+  track.addEventListener('pointercancel', endDrag);
+
+  // Prevent accidental click/navigation immediately after a drag gesture.
+  track.addEventListener(
+    'click',
+    (event) => {
+      if (suppressClick) {
+        suppressClick = false;
+        event.preventDefault();
+        event.stopPropagation();
+      }
+    },
+    true
+  );
+
   updateSlides(0);
 
   return {
