@@ -1923,6 +1923,122 @@ select:focus {
   box-shadow: 0 0 0 3px color-mix(in srgb, var(--primary) 26%, transparent);
 }
 
+/* Compare mode UI */
+.compare-summary-card {
+  margin-bottom: 1.25rem;
+  padding: 1.1rem 1.25rem;
+  background-color: var(--bg-raised);
+  border: 1px solid var(--border-subtle);
+  border-radius: 14px;
+}
+
+.compare-summary-card h2 {
+  margin: 0 0 0.4rem;
+  font-size: 1.05rem;
+  font-weight: 700;
+  color: var(--heading);
+}
+
+.compare-summary-text {
+  margin: 0;
+  font-size: 0.94rem;
+  color: var(--text-main);
+  line-height: 1.5;
+}
+
+.compare-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1.25rem;
+}
+
+.compare-panel {
+  min-width: 0;
+  padding: 1.15rem;
+  background-color: var(--bg-raised);
+  border: 1px solid var(--border-subtle);
+  border-radius: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 0.9rem;
+}
+
+.compare-panel-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.compare-panel-header h2 {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 700;
+  color: var(--heading);
+}
+
+.compare-open-btn {
+  padding: 0.35rem 0.72rem;
+  font-size: 0.8rem;
+}
+
+.stats-grid.stats-grid-compact {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.5rem;
+  margin-bottom: 0;
+}
+
+.stats-grid-compact .stat-card {
+  padding: 0.6rem 0.7rem;
+  background-color: var(--bg-card);
+}
+
+.stats-grid-compact .stat-value {
+  font-size: 1.05rem;
+}
+
+.compare-matrix td {
+  animation: none;
+}
+
+.compare-matrix td.cell-path {
+  position: relative;
+  z-index: 1;
+  animation: path-glow 500ms ease-out var(--path-delay, 0ms) both;
+}
+
+.compare-matrix th,
+.compare-matrix td {
+  width: 2.35rem;
+  min-width: 2.35rem;
+  height: 2.35rem;
+  font-size: 0.82rem;
+}
+
+.compare-matrix .base {
+  min-width: 1.45rem;
+  padding: 0.1rem 0.28rem;
+  font-size: 0.75rem;
+}
+
+.compare-matrix-note {
+  font-style: italic;
+  font-size: 0.88rem;
+}
+
+.compare-alignment {
+  margin-top: 0;
+  padding-top: 0.75rem;
+  animation: none;
+}
+
+@media (max-width: 999px) {
+  .compare-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
 .alignment-actions {
   margin-top: 0.9rem;
 }

@@ -1,4 +1,9 @@
-import { needlemanWunsch, smithWaterman, explainCell } from './alignment.js';
+import {
+  needlemanWunsch,
+  smithWaterman,
+  explainCell,
+  compareAlignments,
+} from './alignment.js';
 import { initBackground, updateBackground, pulseBackground } from './background.js';
 import { initHeroPreview } from './preview.js';
 import { showToast } from './toast.js';
@@ -1231,6 +1236,215 @@ function showResultMessage(message, isError = false) {
   resultArea.appendChild(p);
 }
 
+function renderStaticCompareAlignment(alignedSeq1, alignedSeq2, positionsText = '') {
+  const container = document.createElement('div');
+  container.className = 'alignment-section compare-alignment';
+
+  const heading = document.createElement('h3');
+  heading.className = 'alignment-heading';
+  heading.textContent = 'Aligned Sequences';
+  container.appendChild(heading);
+
+  const wrapper = document.createElement('div');
+  wrapper.className = 'alignment-wrapper';
+
+  const row1 = document.createElement('div');
+  row1.className = 'alignment-row';
+  const matchRow = document.createElement('div');
+  matchRow.className = 'alignment-row';
+  const row2 = document.createElement('div');
+  row2.className = 'alignment-row';
+
+  for (let i = 0; i < alignedSeq1.length; i++) {
+    const c1 = alignedSeq1[i];
+    const c2 = alignedSeq2[i];
+    row1.appendChild(createBaseTile(c1));
+    row2.appendChild(createBaseTile(c2));
+
+    const marker = document.createElement('span');
+    marker.className = 'match-marker';
+    marker.textContent = c1 !== '-' && c1 === c2 ? '|' : ' ';
+    matchRow.appendChild(marker);
+  }
+
+  wrapper.append(row1, matchRow, row2);
+  container.appendChild(wrapper);
+
+  if (positionsText) {
+    const posEl = document.createElement('p');
+    posEl.className = 'alignment-positions';
+    posEl.textContent = positionsText;
+    container.appendChild(posEl);
+  }
+
+  return container;
+}
+
+function buildCompareSummaryText(seq1, seq2, summary) {
+  const { globalScore, localScore, region } = summary;
+  if (!region || localScore === 0) {
+    return `Global aligns all ${seq1.length} letters of Sequence 1 and ${seq2.length} letters of Sequence 2 and scores ${globalScore}. Local found no positive-scoring region (score 0). A local score is never lower than a global score.`;
+  }
+
+  const regionText = `positions ${region.seq1.start} to ${region.seq1.end} of Sequence 1 and ${region.seq2.start} to ${region.seq2.end} of Sequence 2`;
+
+  if (localScore === globalScore) {
+    return `Global aligns all ${seq1.length} and ${seq2.length} letters and scores ${globalScore}. Local aligns the best region (${regionText}) and ties with the same score of ${localScore}. A local score is never lower than a global score.`;
+  }
+
+  return `Global aligns all ${seq1.length} and ${seq2.length} letters and scores ${globalScore}. Local aligns only the best region (${regionText}) and scores ${localScore}. A local score is never lower than a global score.`;
+}
+
+function buildComparePanel({ headingId, title, data, seq1, seq2, isLocal, hideMatrices }) {
+  const panel = document.createElement('section');
+  panel.className = 'compare-panel';
+  panel.setAttribute('aria-labelledby', headingId);
+
+  const headerRow = document.createElement('div');
+  headerRow.className = 'compare-panel-header';
+
+  const heading = document.createElement('h2');
+  heading.id = headingId;
+  heading.textContent = title;
+
+  const openPlayerBtn = document.createElement('button');
+  openPlayerBtn.type = 'button';
+  openPlayerBtn.className = 'secondary-btn compare-open-btn';
+  openPlayerBtn.textContent = 'Open in step player';
+  openPlayerBtn.addEventListener('click', () => {
+    const algoSelect = document.getElementById('algorithm');
+    if (algoSelect) {
+      algoSelect.value = isLocal ? 'sw' : 'nw';
+      handleAlignClick();
+    }
+  });
+
+  headerRow.append(heading, openPlayerBtn);
+  panel.appendChild(headerRow);
+
+  if (isLocal && data.score === 0) {
+    const emptyMsg = document.createElement('p');
+    emptyMsg.className = 'result-message';
+    emptyMsg.textContent = 'No local similarity found with these settings.';
+    panel.appendChild(emptyMsg);
+    return { panel, scoreValueEl: null, score: 0 };
+  }
+
+  const stats = computeAlignmentStats(data.alignedSeq1, data.alignedSeq2);
+  const { grid: statsGrid, scoreValueEl } = renderStatCards(data.score, stats);
+  statsGrid.classList.add('stats-grid-compact');
+  panel.appendChild(statsGrid);
+
+  if (hideMatrices) {
+    const note = document.createElement('p');
+    note.className = 'result-message compare-matrix-note';
+    note.textContent = 'Matrices are hidden for long sequences.';
+    panel.appendChild(note);
+  } else {
+    const { wrapper, table, cellElements } = renderMatrix(seq1, seq2, data.matrix, true);
+    table.classList.remove('step-matrix');
+    table.classList.add('compare-matrix');
+
+    for (const td of cellElements.values()) {
+      td.removeAttribute('tabindex');
+      td.removeAttribute('role');
+      td.style.setProperty('--cell-delay', '0ms');
+    }
+
+    const pathExtraCap = 1800;
+    data.path.forEach(([row, col], idx) => {
+      const td = cellElements.get(`${row},${col}`);
+      if (td) {
+        td.classList.add('cell-path');
+        td.style.setProperty('--path-delay', `${Math.min(idx * 100, pathExtraCap)}ms`);
+      }
+    });
+
+    if (isLocal && data.endCell) {
+      const endEl = cellElements.get(`${data.endCell[0]},${data.endCell[1]}`);
+      if (endEl) {
+        endEl.classList.add('cell-end');
+      }
+    }
+
+    panel.appendChild(wrapper);
+  }
+
+  const positionsText =
+    isLocal && data.startCell && data.endCell
+      ? `Sequence 1: positions ${data.startCell[0]} to ${data.endCell[0]} · Sequence 2: positions ${data.startCell[1]} to ${data.endCell[1]}`
+      : '';
+
+  panel.appendChild(
+    renderStaticCompareAlignment(data.alignedSeq1, data.alignedSeq2, positionsText)
+  );
+
+  return { panel, scoreValueEl, score: data.score };
+}
+
+function renderCompareView(resultArea, seq1, seq2, match, mismatch, gap) {
+  const cmp = compareAlignments(seq1, seq2, match, mismatch, gap);
+  const { global, local, summary } = cmp;
+  const hideMatrices = seq1.length * seq2.length > 2500;
+
+  resultArea.innerHTML = '';
+
+  const summaryCard = document.createElement('section');
+  summaryCard.id = 'compare-summary-card';
+  summaryCard.className = 'compare-summary-card';
+  summaryCard.setAttribute('aria-labelledby', 'compare-summary-heading');
+
+  const summaryHeading = document.createElement('h2');
+  summaryHeading.id = 'compare-summary-heading';
+  summaryHeading.textContent = 'Comparison';
+
+  const summaryText = document.createElement('p');
+  summaryText.className = 'compare-summary-text';
+  summaryText.textContent = buildCompareSummaryText(seq1, seq2, summary);
+
+  summaryCard.append(summaryHeading, summaryText);
+  resultArea.appendChild(summaryCard);
+
+  const grid = document.createElement('div');
+  grid.className = 'compare-grid';
+
+  const globalPanel = buildComparePanel({
+    headingId: 'compare-global-heading',
+    title: 'Global (Needleman-Wunsch)',
+    data: global,
+    seq1,
+    seq2,
+    isLocal: false,
+    hideMatrices,
+  });
+
+  const localPanel = buildComparePanel({
+    headingId: 'compare-local-heading',
+    title: 'Local (Smith-Waterman)',
+    data: local,
+    seq1,
+    seq2,
+    isLocal: true,
+    hideMatrices,
+  });
+
+  grid.append(globalPanel.panel, localPanel.panel);
+  resultArea.appendChild(grid);
+
+  if (globalPanel.scoreValueEl) {
+    renderOdometer(globalPanel.scoreValueEl, globalPanel.score);
+  }
+  if (localPanel.scoreValueEl) {
+    renderOdometer(localPanel.scoreValueEl, localPanel.score);
+  }
+
+  showToast({
+    type: 'success',
+    title: 'Comparison complete',
+    message: `Global ${summary.globalScore}, local ${summary.localScore}.`,
+  });
+}
+
 function handleAlignClick() {
   const seq1Input = document.getElementById('seq1');
   const seq2Input = document.getElementById('seq2');
@@ -1257,6 +1471,11 @@ function handleAlignClick() {
 
   if (!seq1 || !seq2) {
     showResultMessage('Please enter both Sequence 1 and Sequence 2 before aligning.', true);
+    return;
+  }
+
+  if (algorithm === 'both') {
+    renderCompareView(resultArea, seq1, seq2, match, mismatch, gap);
     return;
   }
 
