@@ -9,6 +9,7 @@ import {
   restoreEntry,
   clearHistory,
 } from './history.js';
+import { SAMPLES } from './samples.js';
 
 const VALID_BASES = new Set(['A', 'T', 'G', 'C', 'U']);
 const SCRAMBLE_CHARS = ['A', 'T', 'G', 'C'];
@@ -1492,57 +1493,8 @@ function handleThemeToggle() {
   });
 }
 
-const EXAMPLES = {
-  identical: {
-    label: 'Identical',
-    seq1: 'GATTACA',
-    seq2: 'GATTACA',
-    algorithm: 'nw',
-    match: 1,
-    mismatch: -1,
-    gap: -2,
-  },
-  'one-gap': {
-    label: 'One gap',
-    seq1: 'GATTACA',
-    seq2: 'GATACA',
-    algorithm: 'nw',
-    match: 1,
-    mismatch: -1,
-    gap: -2,
-  },
-  mismatches: {
-    label: 'Mismatches',
-    seq1: 'GATTACA',
-    seq2: 'GCATGCT',
-    algorithm: 'nw',
-    match: 1,
-    mismatch: -1,
-    gap: -2,
-  },
-  'local-match': {
-    label: 'Local hidden match',
-    seq1: 'TGTTACGG',
-    seq2: 'GGTTGACTA',
-    algorithm: 'sw',
-    match: 3,
-    mismatch: -3,
-    gap: -2,
-  },
-  'rna-pair': {
-    label: 'RNA pair',
-    seq1: 'GAUUACA',
-    seq2: 'GAUACA',
-    algorithm: 'nw',
-    match: 1,
-    mismatch: -1,
-    gap: -2,
-  },
-};
-
-function loadExample(key) {
-  const example = EXAMPLES[key];
-  if (!example) {
+function loadSample(sample, { runAlignment = false } = {}) {
+  if (!sample) {
     return;
   }
 
@@ -1557,20 +1509,46 @@ function loadExample(key) {
     return;
   }
 
-  seq1Input.value = example.seq1;
-  seq2Input.value = example.seq2;
-  matchInput.value = String(example.match);
-  mismatchInput.value = String(example.mismatch);
-  gapInput.value = String(example.gap);
-  algorithmSelect.value = example.algorithm;
+  seq1Input.value = sample.seq1;
+  seq2Input.value = sample.seq2;
+  matchInput.value = String(sample.match);
+  mismatchInput.value = String(sample.mismatch);
+  gapInput.value = String(sample.gap);
+  algorithmSelect.value = sample.algorithm === 'local' ? 'sw' : 'nw';
 
   syncPreviewsAndBackground();
 
   showToast({
     type: 'info',
     title: 'Example loaded',
-    message: `${example.label}: ${example.seq1} vs ${example.seq2}`,
+    message: `${sample.title}: ${sample.seq1} vs ${sample.seq2}`,
   });
+
+  if (runAlignment) {
+    if (location.hash !== '#analysis') {
+      location.hash = '#analysis';
+    }
+    handleAlignClick();
+  }
+}
+
+function renderExampleChips() {
+  const container = document.getElementById('example-chips');
+  if (!container) {
+    return;
+  }
+
+  // Keep only the first five samples as quick chips on New Analysis.
+  const chipSamples = SAMPLES.slice(0, 5);
+  for (const sample of chipSamples) {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'example-chip';
+    btn.dataset.example = sample.id;
+    btn.textContent = sample.title;
+    btn.addEventListener('click', () => loadSample(sample));
+    container.appendChild(btn);
+  }
 }
 
 const relativeFormatter =
@@ -1997,10 +1975,7 @@ function initApp() {
   alignBtn.addEventListener('click', handleAlignClick);
   window.addEventListener('hashchange', () => navigateToRoute(true));
 
-  const chips = document.querySelectorAll('.example-chip[data-example]');
-  for (const chip of chips) {
-    chip.addEventListener('click', () => loadExample(chip.dataset.example));
-  }
+  renderExampleChips();
 
   navigateToRoute(false);
   syncPreviewsAndBackground();
