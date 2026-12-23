@@ -1,12 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { SAMPLES } from '../samples.js';
-import { needlemanWunsch, smithWaterman } from '../alignment.js';
+import { needlemanWunsch, smithWaterman, compareAlignments } from '../alignment.js';
 
 const VALID_LETTERS = /^[ACGTU]+$/;
 
 test('samples: all samples have valid letters, kind consistency, and numeric scoring', () => {
-  assert.equal(SAMPLES.length, 8);
+  assert.equal(SAMPLES.length, 9);
 
   for (const sample of SAMPLES) {
     assert.ok(sample.id && sample.title && sample.description);
@@ -16,7 +16,11 @@ test('samples: all samples have valid letters, kind consistency, and numeric sco
     assert.equal(typeof sample.match, 'number');
     assert.equal(typeof sample.mismatch, 'number');
     assert.equal(typeof sample.gap, 'number');
-    assert.ok(sample.algorithm === 'global' || sample.algorithm === 'local');
+    assert.ok(
+      sample.algorithm === 'global' ||
+        sample.algorithm === 'local' ||
+        sample.algorithm === 'both'
+    );
     assert.ok(sample.kind === 'DNA' || sample.kind === 'RNA');
 
     const combined = sample.seq1 + sample.seq2;
@@ -32,7 +36,17 @@ test('samples: all samples have valid letters, kind consistency, and numeric sco
 
 test('samples: every sample runs through its algorithm and local samples score > 0', () => {
   for (const sample of SAMPLES) {
-    if (sample.algorithm === 'local') {
+    if (sample.algorithm === 'both') {
+      const cmp = compareAlignments(
+        sample.seq1,
+        sample.seq2,
+        sample.match,
+        sample.mismatch,
+        sample.gap
+      );
+      assert.equal(typeof cmp.summary.globalScore, 'number');
+      assert.equal(typeof cmp.summary.localScore, 'number');
+    } else if (sample.algorithm === 'local') {
       const result = smithWaterman(
         sample.seq1,
         sample.seq2,

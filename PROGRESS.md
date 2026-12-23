@@ -124,9 +124,21 @@ Entries are listed oldest first from `git log --oneline --reverse`:
     - Added **Sample Library** (`#library`) nav link and page using the existing router, created `carousel.js` displaying all 8 samples with live computed scores & identity %, mini colored base tiles (truncated at 14 letters), **Load in analysis** buttons, CSS 3D depth driven by `--offset` / `--abs`, prev/next arrows, dot indicators, keyboard Left/Right support, `tabindex="-1"` on inactive slide buttons, and flat `scroll-snap` layout for `prefers-reduced-motion`.
     - How to check it: Click **Sample Library** in the nav — you should see the 3D fanned card deck. Click side cards, arrows, dots, or press Left/Right arrow keys to move; click **Load in analysis** on the active card to jump into `#analysis` and run it.
 
-30. **Phase 15: drag with lift and finishing touches**
+30. **`9893e55` — Phase 15: drag with lift and finishing touches**
     - Added pointer-event drag/swipe (`touch-action: pan-y`) to the carousel track: cards follow the pointer, the active card lifts (`scale(1.04)`, larger soft shadow, subtle `±3deg` velocity tilt), releasing snaps with velocity to the nearest card, and taps under `5px` still trigger clicks and buttons cleanly.
     - How to check it: On **Sample Library**, drag the card track left and right — the active card should lift and tilt slightly with your motion and settle smoothly onto the nearest card when released. Quick-click **Load in analysis** to confirm taps still work without dragging, and resize to phone width (`80vw` cards, no page-level horizontal scroll).
+
+31. **`01d6ece` — Phase 16: compareAlignments and tests**
+    - Exported `compareAlignments(seq1, seq2, match, mismatch, gap)` from `alignment.js` returning `{ global, local, summary }` (including `region`, `coverage`, and `localAtLeastGlobal`), and added 5 unit tests in `tests/alignment.test.js` (`24/24` passing).
+    - How to check it: Run `npm test` — all 24 tests pass, verifying global vs local scores, regions, coverage fractions, zero-region cases, and `localScore >= globalScore` across samples.
+
+32. **`a8fe795` — Phase 16: compare mode UI**
+    - Added **Compare both (global and local)** to the algorithm dropdown, rendering a summary card above two responsive side-by-side panels (2 columns at `1000px+`, stacked below) with compact stat cards, odometer scores, glowing traceback matrices (hidden when `len1 * len2 > 2500`), aligned base tiles, **Open in step player** buttons, zero-similarity handling, and a completion toast.
+    - How to check it: Select **Compare both (global and local)** with `TGTTACGG` / `GGTTGACTA` (`3, -3, -2`) and click **Align** — you should see the summary card above both panels with Global score `4` and Local score `13`, glowing paths, and working **Open in step player** buttons.
+
+33. **Phase 16: coverage bars and compare sample**
+    - Added two horizontal coverage bars (`scaleX` transform animation from left, `aria-label` descriptions) inside the compare summary card showing the local region inside Sequence 1 and Sequence 2, and added the **Global vs local** (`algorithm: "both"`) sample to `samples.js` with full `"both"` support in `carousel.js` (**Compare** badge + `"Global 4, Local 13"`), `main.js`, and `tests/samples.test.js`.
+    - How to check it: Open **Sample Library**, navigate to **Global vs local**, verify the **Compare** badge and `"Global 4, Local 13"` readout, and click **Load in analysis** — Compare mode opens with two animated blue coverage bars showing `positions 2 to 6` of Sequence 1 and `positions 2 to 7` of Sequence 2.
 
 ## Files
 
@@ -150,6 +162,7 @@ Entries are listed oldest first from `git log --oneline --reverse`:
 
 ## Known Limits
 
+- **Compare runs are not saved in history**: only single global and local runs are stored in `localStorage`.
 - **No FASTA upload**: sequences must be pasted or typed into the textareas (or loaded from the 5 built-in example chips).
 - **No export**: alignments and matrices can be copied to clipboard, but cannot be downloaded as files yet.
 - **DNA and RNA letters only**: preview validation accepts only `A`, `T`, `G`, `C`, and `U` (other characters show a warning and neutral style; no protein/amino acid support or BLOSUM62).
@@ -180,7 +193,7 @@ Tracking the 10 transitions from the reel:
 - [x] Results cards
 - [x] Recent analyses saved in the browser
 - [x] Sample library (one-click example chips)
-- [ ] Global vs local comparison
+- [x] Global vs local comparison
 - [ ] FASTA upload and export
 - [ ] Protein and BLOSUM62
 - [ ] README, tests, GitHub and deploy

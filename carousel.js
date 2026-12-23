@@ -1,5 +1,5 @@
 import { SAMPLES } from './samples.js';
-import { needlemanWunsch, smithWaterman } from './alignment.js';
+import { needlemanWunsch, smithWaterman, compareAlignments } from './alignment.js';
 
 const VALID_BASES = new Set(['A', 'T', 'G', 'C', 'U']);
 
@@ -32,6 +32,21 @@ function createSequencePreview(seq) {
 }
 
 function computeSampleMetrics(sample) {
+  if (sample.algorithm === 'both') {
+    const cmp = compareAlignments(
+      sample.seq1,
+      sample.seq2,
+      sample.match,
+      sample.mismatch,
+      sample.gap
+    );
+    return {
+      isCompare: true,
+      globalScore: cmp.summary.globalScore,
+      localScore: cmp.summary.localScore,
+    };
+  }
+
   const result =
     sample.algorithm === 'local'
       ? smithWaterman(sample.seq1, sample.seq2, sample.match, sample.mismatch, sample.gap)
@@ -48,7 +63,7 @@ function computeSampleMetrics(sample) {
     }
   }
   const identity = len > 0 ? ((matches / len) * 100).toFixed(1) : '0.0';
-  return { score: result.score, identity };
+  return { isCompare: false, score: result.score, identity };
 }
 
 export function initSampleLibrary({ onLoadSample } = {}) {
@@ -72,7 +87,7 @@ export function initSampleLibrary({ onLoadSample } = {}) {
   dotsContainer.innerHTML = '';
 
   SAMPLES.forEach((sample, idx) => {
-    const { score, identity } = computeSampleMetrics(sample);
+    const sampleMetrics = computeSampleMetrics(sample);
 
     const card = document.createElement('article');
     card.className = 'carousel-card';
@@ -89,8 +104,16 @@ export function initSampleLibrary({ onLoadSample } = {}) {
     kindBadge.textContent = sample.kind;
 
     const algoBadge = document.createElement('span');
-    algoBadge.className = sample.algorithm === 'local' ? 'badge badge-soon' : 'badge badge-ready';
-    algoBadge.textContent = sample.algorithm === 'local' ? 'Local' : 'Global';
+    if (sample.algorithm === 'both') {
+      algoBadge.className = 'badge badge-ready';
+      algoBadge.textContent = 'Compare';
+    } else if (sample.algorithm === 'local') {
+      algoBadge.className = 'badge badge-soon';
+      algoBadge.textContent = 'Local';
+    } else {
+      algoBadge.className = 'badge badge-ready';
+      algoBadge.textContent = 'Global';
+    }
 
     badges.append(kindBadge, algoBadge);
 
@@ -113,13 +136,19 @@ export function initSampleLibrary({ onLoadSample } = {}) {
     const metrics = document.createElement('div');
     metrics.className = 'library-metrics';
 
-    const scoreStat = document.createElement('span');
-    scoreStat.textContent = `Score: ${score}`;
+    if (sampleMetrics.isCompare) {
+      const bothStat = document.createElement('span');
+      bothStat.textContent = `Global ${sampleMetrics.globalScore}, Local ${sampleMetrics.localScore}`;
+      metrics.appendChild(bothStat);
+    } else {
+      const scoreStat = document.createElement('span');
+      scoreStat.textContent = `Score: ${sampleMetrics.score}`;
 
-    const idStat = document.createElement('span');
-    idStat.textContent = `Identity: ${identity}%`;
+      const idStat = document.createElement('span');
+      idStat.textContent = `Identity: ${sampleMetrics.identity}%`;
 
-    metrics.append(scoreStat, idStat);
+      metrics.append(scoreStat, idStat);
+    }
 
     const loadBtn = document.createElement('button');
     loadBtn.type = 'button';

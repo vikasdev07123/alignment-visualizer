@@ -1382,6 +1382,62 @@ function buildComparePanel({ headingId, title, data, seq1, seq2, isLocal, hideMa
   return { panel, scoreValueEl, score: data.score };
 }
 
+function createCoverageBars(seq1, seq2, region) {
+  if (!region) return null;
+
+  const wrap = document.createElement('div');
+  wrap.className = 'coverage-bars';
+
+  const makeBar = (label, seqLen, start, end) => {
+    const count = end - start + 1;
+    const leftPct = ((start - 1) / seqLen) * 100;
+    const widthPct = (count / seqLen) * 100;
+
+    const row = document.createElement('div');
+    row.className = 'coverage-row';
+
+    const caption = document.createElement('p');
+    caption.className = 'coverage-label';
+    caption.textContent = `${label} · positions ${start} to ${end} (${count} of ${seqLen} letters)`;
+
+    const track = document.createElement('div');
+    track.className = 'coverage-track';
+    track.setAttribute('role', 'img');
+    track.setAttribute(
+      'aria-label',
+      `Local alignment covers positions ${start} to ${end} of ${label} (${count} of ${seqLen} letters)`
+    );
+
+    const fill = document.createElement('div');
+    fill.className = 'coverage-fill';
+    fill.style.left = `${leftPct.toFixed(2)}%`;
+    fill.style.width = `${widthPct.toFixed(2)}%`;
+
+    track.appendChild(fill);
+    row.append(caption, track);
+    return { row, fill };
+  };
+
+  const b1 = makeBar('Sequence 1', seq1.length, region.seq1.start, region.seq1.end);
+  const b2 = makeBar('Sequence 2', seq2.length, region.seq2.start, region.seq2.end);
+  wrap.append(b1.row, b2.row);
+
+  const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if (reducedMotion) {
+    b1.fill.classList.add('is-visible');
+    b2.fill.classList.add('is-visible');
+  } else {
+    requestAnimationFrame(() => {
+      requestAnimationFrame(() => {
+        b1.fill.classList.add('is-visible');
+        b2.fill.classList.add('is-visible');
+      });
+    });
+  }
+
+  return wrap;
+}
+
 function renderCompareView(resultArea, seq1, seq2, match, mismatch, gap) {
   const cmp = compareAlignments(seq1, seq2, match, mismatch, gap);
   const { global, local, summary } = cmp;
@@ -1403,6 +1459,10 @@ function renderCompareView(resultArea, seq1, seq2, match, mismatch, gap) {
   summaryText.textContent = buildCompareSummaryText(seq1, seq2, summary);
 
   summaryCard.append(summaryHeading, summaryText);
+  const coverageEl = createCoverageBars(seq1, seq2, summary.region);
+  if (coverageEl) {
+    summaryCard.appendChild(coverageEl);
+  }
   resultArea.appendChild(summaryCard);
 
   const grid = document.createElement('div');
@@ -1735,7 +1795,8 @@ function loadSample(sample, { runAlignment = false } = {}) {
   matchInput.value = String(sample.match);
   mismatchInput.value = String(sample.mismatch);
   gapInput.value = String(sample.gap);
-  algorithmSelect.value = sample.algorithm === 'local' ? 'sw' : 'nw';
+  algorithmSelect.value =
+    sample.algorithm === 'both' ? 'both' : sample.algorithm === 'local' ? 'sw' : 'nw';
 
   syncPreviewsAndBackground();
 

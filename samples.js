@@ -95,4 +95,16 @@ export const SAMPLES = [
     gap: -2,
     kind: 'DNA',
   },
+  {
+    id: 'global-vs-local',
+    title: 'Global vs local',
+    description: 'Where a local match hides inside noise.',
+    seq1: 'TGTTACGG',
+    seq2: 'GGTTGACTA',
+    algorithm: 'both',
+    match: 3,
+    mismatch: -3,
+    gap: -2,
+    kind: 'DNA',
+  },
 ];

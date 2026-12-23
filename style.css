@@ -1946,6 +1946,51 @@ select:focus {
   line-height: 1.5;
 }
 
+.coverage-bars {
+  margin-top: 0.95rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+}
+
+.coverage-row {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+}
+
+.coverage-label {
+  margin: 0;
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.coverage-track {
+  position: relative;
+  height: 8px;
+  border-radius: 999px;
+  background-color: var(--bg-subtle);
+  border: 1px solid var(--border-subtle);
+  overflow: hidden;
+}
+
+.coverage-fill {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  border-radius: 999px;
+  background-color: var(--primary);
+  transform-origin: left center;
+  transform: scaleX(0);
+  transition: transform 550ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.coverage-fill.is-visible {
+  transform: scaleX(1);
+}
+
 .compare-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -2363,6 +2408,7 @@ select:focus {
   .example-chip:hover,
   .example-chip:active,
   .toast-close,
+  .coverage-fill,
   .carousel-card,
   .carousel-dot,
   .carousel-arrow,
