@@ -50,6 +50,7 @@
         </a>
         <div class="nav-links">
           <a href="#home" data-route="home">Home</a>
+          <a href="#library" data-route="library">Sample Library</a>
           <a href="#analysis" data-route="analysis">New Analysis</a>
           <button
             id="theme-toggle"
@@ -185,6 +186,46 @@
 
           <ul id="history-list" class="history-list"></ul>
         </section>
+      </section>
+
+      <section id="page-library" data-page="library" hidden>
+        <div class="analysis-intro">
+          <h1 id="library-heading" tabindex="-1">Sample Library</h1>
+          <p>Browse curated DNA and RNA examples, inspect live scores, and launch any pair directly in New Analysis.</p>
+        </div>
+
+        <div
+          id="sample-carousel"
+          class="carousel"
+          role="region"
+          aria-roledescription="carousel"
+          aria-label="Sample alignment library"
+          tabindex="0"
+        >
+          <div class="carousel-stage">
+            <button
+              id="carousel-prev"
+              type="button"
+              class="carousel-arrow carousel-arrow-prev"
+              aria-label="Previous sample"
+            >
+              ‹
+            </button>
+
+            <div id="carousel-track" class="carousel-track"></div>
+
+            <button
+              id="carousel-next"
+              type="button"
+              class="carousel-arrow carousel-arrow-next"
+              aria-label="Next sample"
+            >
+              ›
+            </button>
+          </div>
+
+          <div id="carousel-dots" class="carousel-dots" aria-label="Choose a sample slide"></div>
+        </div>
       </section>
 
       <section id="page-analysis" data-page="analysis" hidden>

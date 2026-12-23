@@ -10,6 +10,7 @@ import {
   clearHistory,
 } from './history.js';
 import { SAMPLES } from './samples.js';
+import { initSampleLibrary } from './carousel.js';
 
 const VALID_BASES = new Set(['A', 'T', 'G', 'C', 'U']);
 const SCRAMBLE_CHARS = ['A', 'T', 'G', 'C'];
@@ -1384,6 +1385,7 @@ function syncPreviewsAndBackground() {
 
 const ROUTES = {
   home: 'Alignment Visualizer — Home',
+  library: 'Alignment Visualizer — Sample Library',
   analysis: 'Alignment Visualizer — New Analysis',
 };
 
@@ -1969,6 +1971,9 @@ function initApp() {
   initHeroPreview();
   initBackground();
   initHistorySection();
+  initSampleLibrary({
+    onLoadSample: (sample) => loadSample(sample, { runAlignment: true }),
+  });
 
   seq1.addEventListener('input', syncPreviewsAndBackground);
   seq2.addEventListener('input', syncPreviewsAndBackground);
