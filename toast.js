@@ -211,7 +211,7 @@ function dismissToast(entry, immediate = false) {
   }, EXIT_DURATION_MS);
 }
 
-export function showToast({ type = 'info', title = '', message = '', duration = 4000 } = {}) {
+export function showToast({ type = 'info', title = '', message = '', duration = 4000, action = null } = {}) {
   const safeType = type === 'success' || type === 'error' ? type : 'info';
   ensureContainer();
 
@@ -249,14 +249,6 @@ export function showToast({ type = 'info', title = '', message = '', duration = 
     content.appendChild(msgEl);
   }
 
-  toast.appendChild(content);
-
-  const closeBtn = document.createElement('button');
-  closeBtn.type = 'button';
-  closeBtn.className = 'toast-close';
-  closeBtn.setAttribute('aria-label', 'Dismiss notification');
-  closeBtn.textContent = '×';
-
   const entry = {
     el: toast,
     remainingMs: Math.max(500, duration),
@@ -264,6 +256,26 @@ export function showToast({ type = 'info', title = '', message = '', duration = 
     timeoutId: null,
     removing: false,
   };
+
+  if (action && action.label && typeof action.onClick === 'function') {
+    const actionBtn = document.createElement('button');
+    actionBtn.type = 'button';
+    actionBtn.className = 'toast-action';
+    actionBtn.textContent = action.label;
+    actionBtn.addEventListener('click', () => {
+      action.onClick();
+      dismissToast(entry);
+    });
+    content.appendChild(actionBtn);
+  }
+
+  toast.appendChild(content);
+
+  const closeBtn = document.createElement('button');
+  closeBtn.type = 'button';
+  closeBtn.className = 'toast-close';
+  closeBtn.setAttribute('aria-label', 'Dismiss notification');
+  closeBtn.textContent = '×';
 
   closeBtn.addEventListener('click', () => dismissToast(entry));
   toast.appendChild(closeBtn);

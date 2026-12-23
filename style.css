@@ -587,6 +587,254 @@ main {
   border-color: var(--badge-soon-border);
 }
 
+/* Recent analyses on Home */
+.recent-section {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.recent-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.recent-header h2 {
+  margin: 0;
+  font-size: 1.35rem;
+  font-weight: 700;
+  color: var(--heading);
+  letter-spacing: -0.02em;
+}
+
+.recent-caption {
+  margin: 0.2rem 0 0;
+  font-size: 0.85rem;
+  color: var(--text-muted);
+}
+
+.text-btn {
+  padding: 0.35rem 0.6rem;
+  border: none;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--text-muted);
+  font-family: inherit;
+  font-size: 0.86rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: color 150ms ease, background-color 150ms ease;
+}
+
+.text-btn:hover {
+  color: var(--base-T-text);
+  background-color: color-mix(in srgb, var(--base-T) 12%, transparent);
+}
+
+.text-btn:focus-visible {
+  outline: 2px solid var(--primary-text);
+  outline-offset: 2px;
+}
+
+.history-empty {
+  padding: 2rem 1.5rem;
+  text-align: center;
+  background-color: var(--bg-card);
+  border: 1px dashed var(--border-subtle);
+  border-radius: 16px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1rem;
+}
+
+.history-empty p {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 0.96rem;
+}
+
+.history-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.history-item {
+  display: grid;
+  grid-template-rows: 1fr;
+  margin-bottom: 0.7rem;
+  opacity: 1;
+  transition: grid-template-rows 250ms ease, opacity 250ms ease, margin-bottom 250ms ease;
+}
+
+.history-item.is-collapsing {
+  grid-template-rows: 0fr;
+  opacity: 0;
+  margin-bottom: 0;
+}
+
+.history-item.history-enter {
+  animation: card-in 320ms ease-out backwards;
+}
+
+.history-item-inner {
+  overflow: hidden;
+  min-height: 0;
+}
+
+.history-card {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  background-color: var(--bg-card);
+  border: 1px solid var(--border-subtle);
+  border-radius: 14px;
+  padding: 0.25rem 0.65rem 0.25rem 0.25rem;
+  box-shadow: var(--shadow-sm);
+  transition: border-color 150ms ease, box-shadow 150ms ease;
+}
+
+.history-card:hover {
+  border-color: color-mix(in srgb, var(--primary) 35%, var(--border-subtle));
+  box-shadow: var(--shadow-card);
+}
+
+.history-open-btn {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.75rem 1.25rem;
+  padding: 0.65rem 0.75rem;
+  border: none;
+  border-radius: 10px;
+  background: transparent;
+  color: inherit;
+  font-family: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.history-open-btn:focus-visible {
+  outline: 2px solid var(--primary-text);
+  outline-offset: -2px;
+}
+
+.history-seqs {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  min-width: 0;
+}
+
+.history-seq-row {
+  display: flex;
+  align-items: center;
+  gap: 0.2rem;
+  flex-wrap: nowrap;
+}
+
+.base.base-mini {
+  min-width: 1.25rem;
+  padding: 0.05rem 0.22rem;
+  font-size: 0.7rem;
+  border-radius: 4px;
+  line-height: 1.2;
+}
+
+.history-seq-more {
+  font-size: 0.8rem;
+  color: var(--text-muted);
+  margin-left: 0.1rem;
+}
+
+.history-meta {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.6rem 0.9rem;
+}
+
+.history-stat {
+  font-size: 0.86rem;
+  font-weight: 600;
+  color: var(--heading);
+  font-variant-numeric: tabular-nums;
+}
+
+.history-time {
+  font-size: 0.8rem;
+  color: var(--text-muted);
+}
+
+.history-delete-btn {
+  flex-shrink: 0;
+  width: 34px;
+  height: 34px;
+  border: none;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--text-muted);
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  opacity: 0;
+  transition: opacity 150ms ease, color 150ms ease, background-color 150ms ease;
+}
+
+.history-card:hover .history-delete-btn,
+.history-card:focus-within .history-delete-btn,
+.history-delete-btn:focus-visible {
+  opacity: 1;
+}
+
+.history-delete-btn:hover {
+  color: var(--base-T-text);
+  background-color: color-mix(in srgb, var(--base-T) 14%, transparent);
+}
+
+.history-delete-btn:focus-visible {
+  outline: 2px solid var(--primary-text);
+  outline-offset: 2px;
+}
+
+@media (hover: none) {
+  .history-delete-btn {
+    opacity: 1;
+  }
+}
+
+.toast-action {
+  margin-top: 0.45rem;
+  padding: 0.25rem 0.65rem;
+  border-radius: 7px;
+  border: 1px solid color-mix(in srgb, var(--primary) 35%, var(--border-subtle));
+  background-color: var(--primary-soft);
+  color: var(--primary-text);
+  font-family: inherit;
+  font-size: 0.8rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 150ms ease;
+}
+
+.toast-action:hover {
+  background-color: color-mix(in srgb, var(--primary) 24%, transparent);
+}
+
+.toast-action:focus-visible {
+  outline: 2px solid var(--primary-text);
+  outline-offset: 2px;
+}
+
 /* Analysis page */
 #page-analysis {
   max-width: 920px;
@@ -1667,6 +1915,7 @@ select:focus {
   .tile-pop,
   .matrix-table td,
   .matrix-table.step-matrix td.cell-active,
+  .history-item.history-enter,
   .alignment-section,
   .toast-draw-circle,
   .toast-draw-mark {
@@ -1718,6 +1967,11 @@ select:focus {
   .example-chip:hover,
   .example-chip:active,
   .toast-close,
+  .history-item,
+  .history-card,
+  .history-delete-btn,
+  .toast-action,
+  .text-btn,
   .nav-links a {
     transition: none;
     transform: none;

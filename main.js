@@ -2,6 +2,13 @@ import { needlemanWunsch, smithWaterman, explainCell } from './alignment.js';
 import { initBackground, updateBackground, pulseBackground } from './background.js';
 import { initHeroPreview } from './preview.js';
 import { showToast } from './toast.js';
+import {
+  loadHistory,
+  addEntry,
+  removeEntry,
+  restoreEntry,
+  clearHistory,
+} from './history.js';
 
 const VALID_BASES = new Set(['A', 'T', 'G', 'C', 'U']);
 const SCRAMBLE_CHARS = ['A', 'T', 'G', 'C'];
@@ -299,6 +306,21 @@ function renderStepState(index) {
       state.lastRenderedDone = true;
 
       const stats = computeAlignmentStats(state.result.alignedSeq1, state.result.alignedSeq2);
+      if (!state.hasSavedHistory) {
+        state.hasSavedHistory = true;
+        addEntry(window.localStorage, {
+          seq1: state.seq1,
+          seq2: state.seq2,
+          algorithm: state.mode,
+          match: state.match,
+          mismatch: state.mismatch,
+          gap: state.gap,
+          score: state.result.score,
+          identity: stats.identity,
+          length: stats.length,
+        });
+        renderHistoryList();
+      }
       const { grid: statsGrid, scoreValueEl } = renderStatCards(state.result.score, stats);
       state.statsHost.innerHTML = '';
       state.statsHost.appendChild(statsGrid);
@@ -1284,6 +1306,7 @@ function handleAlignClick() {
     speed: 1,
     timerId: null,
     hasShownDoneToast: false,
+    hasSavedHistory: false,
     lastRenderedDone: false,
     inspectedCell: null,
     focusedKey: '0,0',
@@ -1550,6 +1573,262 @@ function loadExample(key) {
   });
 }
 
+const relativeFormatter =
+  typeof Intl !== 'undefined' && Intl.RelativeTimeFormat
+    ? new Intl.RelativeTimeFormat(undefined, { numeric: 'auto' })
+    : null;
+
+function formatRelativeTime(timestamp) {
+  const diffSec = Math.round((timestamp - Date.now()) / 1000);
+  const absSec = Math.abs(diffSec);
+
+  if (absSec < 45) return 'just now';
+  if (!relativeFormatter) {
+    const mins = Math.max(1, Math.round(absSec / 60));
+    return `${mins} min ago`;
+  }
+
+  if (absSec < 3600) {
+    return relativeFormatter.format(Math.round(diffSec / 60), 'minute');
+  }
+  if (absSec < 86400) {
+    return relativeFormatter.format(Math.round(diffSec / 3600), 'hour');
+  }
+  return relativeFormatter.format(Math.round(diffSec / 86400), 'day');
+}
+
+function createMiniSequenceRow(seq) {
+  const row = document.createElement('span');
+  row.className = 'history-seq-row';
+  const shown = seq.slice(0, 10);
+  for (const ch of shown) {
+    const tile = createBaseTile(ch);
+    tile.classList.add('base-mini');
+    row.appendChild(tile);
+  }
+  if (seq.length > 10) {
+    const more = document.createElement('span');
+    more.className = 'history-seq-more';
+    more.textContent = '…';
+    row.appendChild(more);
+  }
+  return row;
+}
+
+function openHistoryEntry(entry) {
+  const seq1Input = document.getElementById('seq1');
+  const seq2Input = document.getElementById('seq2');
+  const matchInput = document.getElementById('match');
+  const mismatchInput = document.getElementById('mismatch');
+  const gapInput = document.getElementById('gap');
+  const algorithmSelect = document.getElementById('algorithm');
+
+  if (!seq1Input || !seq2Input || !matchInput || !mismatchInput || !gapInput || !algorithmSelect) {
+    return;
+  }
+
+  seq1Input.value = entry.seq1;
+  seq2Input.value = entry.seq2;
+  matchInput.value = String(entry.match);
+  mismatchInput.value = String(entry.mismatch);
+  gapInput.value = String(entry.gap);
+  algorithmSelect.value = entry.algorithm === 'local' ? 'sw' : 'nw';
+
+  syncPreviewsAndBackground();
+  if (location.hash !== '#analysis') {
+    location.hash = '#analysis';
+  }
+  handleAlignClick();
+}
+
+function createTrashIcon() {
+  const ns = 'http://www.w3.org/2000/svg';
+  const svg = document.createElementNS(ns, 'svg');
+  svg.setAttribute('width', '16');
+  svg.setAttribute('height', '16');
+  svg.setAttribute('viewBox', '0 0 24 24');
+  svg.setAttribute('fill', 'none');
+  svg.setAttribute('stroke', 'currentColor');
+  svg.setAttribute('stroke-width', '2');
+  svg.setAttribute('stroke-linecap', 'round');
+  svg.setAttribute('stroke-linejoin', 'round');
+  svg.setAttribute('aria-hidden', 'true');
+
+  const p1 = document.createElementNS(ns, 'polyline');
+  p1.setAttribute('points', '3 6 5 6 21 6');
+  const p2 = document.createElementNS(ns, 'path');
+  p2.setAttribute('d', 'M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6');
+  const p3 = document.createElementNS(ns, 'path');
+  p3.setAttribute('d', 'M10 11v6');
+  const p4 = document.createElementNS(ns, 'path');
+  p4.setAttribute('d', 'M14 11v6');
+  const p5 = document.createElementNS(ns, 'path');
+  p5.setAttribute('d', 'M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2');
+
+  svg.append(p1, p2, p3, p4, p5);
+  return svg;
+}
+
+function deleteHistoryCard(entry, liEl) {
+  const all = loadHistory(window.localStorage);
+  const oldIndex = all.findIndex((item) => item.id === entry.id);
+  if (oldIndex === -1) return;
+
+  removeEntry(window.localStorage, entry.id);
+
+  const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const finishRemove = () => {
+    liEl.remove();
+    const remaining = loadHistory(window.localStorage);
+    const emptyEl = document.getElementById('history-empty');
+    const clearBtn = document.getElementById('clear-history-btn');
+    if (emptyEl) emptyEl.hidden = remaining.length > 0;
+    if (clearBtn) clearBtn.hidden = remaining.length === 0;
+  };
+
+  if (reducedMotion) {
+    finishRemove();
+  } else {
+    liEl.classList.add('is-collapsing');
+    setTimeout(finishRemove, 260);
+  }
+
+  showToast({
+    type: 'info',
+    title: 'Analysis deleted',
+    message: `${entry.seq1} vs ${entry.seq2}`,
+    duration: 5000,
+    action: {
+      label: 'Undo',
+      onClick: () => {
+        restoreEntry(window.localStorage, entry, oldIndex);
+        renderHistoryList({ animateId: entry.id });
+      },
+    },
+  });
+}
+
+function renderHistoryList({ stagger = false, animateId = null } = {}) {
+  const listEl = document.getElementById('history-list');
+  const emptyEl = document.getElementById('history-empty');
+  const clearBtn = document.getElementById('clear-history-btn');
+  if (!listEl || !emptyEl || !clearBtn) return;
+
+  const items = loadHistory(window.localStorage);
+  listEl.innerHTML = '';
+
+  const isEmpty = items.length === 0;
+  emptyEl.hidden = !isEmpty;
+  clearBtn.hidden = isEmpty;
+
+  items.forEach((entry, idx) => {
+    const li = document.createElement('li');
+    li.className = 'history-item';
+    li.dataset.id = entry.id;
+
+    if (stagger) {
+      li.classList.add('history-enter');
+      li.style.animationDelay = `${idx * 50}ms`;
+    } else if (animateId && entry.id === animateId) {
+      li.classList.add('history-enter');
+    }
+
+    const inner = document.createElement('div');
+    inner.className = 'history-item-inner';
+
+    const card = document.createElement('div');
+    card.className = 'history-card';
+
+    const openBtn = document.createElement('button');
+    openBtn.type = 'button';
+    openBtn.className = 'history-open-btn';
+    openBtn.setAttribute('aria-label', `Open analysis ${entry.seq1} vs ${entry.seq2}`);
+    openBtn.addEventListener('click', () => openHistoryEntry(entry));
+
+    const seqsWrap = document.createElement('div');
+    seqsWrap.className = 'history-seqs';
+    seqsWrap.append(createMiniSequenceRow(entry.seq1), createMiniSequenceRow(entry.seq2));
+
+    const meta = document.createElement('div');
+    meta.className = 'history-meta';
+
+    const badge = document.createElement('span');
+    badge.className = entry.algorithm === 'local' ? 'badge badge-soon' : 'badge badge-ready';
+    badge.textContent = entry.algorithm === 'local' ? 'Local' : 'Global';
+
+    const scoreSpan = document.createElement('span');
+    scoreSpan.className = 'history-stat';
+    scoreSpan.textContent = `Score ${entry.score}`;
+
+    const identitySpan = document.createElement('span');
+    identitySpan.className = 'history-stat';
+    identitySpan.textContent = `${entry.identity}%`;
+
+    const timeEl = document.createElement('time');
+    timeEl.className = 'history-time';
+    timeEl.dateTime = new Date(entry.createdAt).toISOString();
+    timeEl.dataset.timestamp = String(entry.createdAt);
+    timeEl.textContent = formatRelativeTime(entry.createdAt);
+
+    meta.append(badge, scoreSpan, identitySpan, timeEl);
+    openBtn.append(seqsWrap, meta);
+
+    const deleteBtn = document.createElement('button');
+    deleteBtn.type = 'button';
+    deleteBtn.className = 'history-delete-btn';
+    deleteBtn.setAttribute('aria-label', `Delete analysis ${entry.seq1} vs ${entry.seq2}`);
+    deleteBtn.appendChild(createTrashIcon());
+    deleteBtn.addEventListener('click', (event) => {
+      event.stopPropagation();
+      deleteHistoryCard(entry, li);
+    });
+
+    card.append(openBtn, deleteBtn);
+    inner.appendChild(card);
+    li.appendChild(inner);
+    listEl.appendChild(li);
+  });
+}
+
+function refreshRelativeTimes() {
+  const times = document.querySelectorAll('.history-time[data-timestamp]');
+  for (const el of times) {
+    el.textContent = formatRelativeTime(Number(el.dataset.timestamp));
+  }
+}
+
+function initHistorySection() {
+  const clearBtn = document.getElementById('clear-history-btn');
+  if (clearBtn) {
+    clearBtn.addEventListener('click', () => {
+      const snapshot = loadHistory(window.localStorage);
+      if (snapshot.length === 0) return;
+
+      clearHistory(window.localStorage);
+      renderHistoryList();
+
+      showToast({
+        type: 'info',
+        title: 'History cleared',
+        message: `Removed ${snapshot.length} saved analysis record${snapshot.length === 1 ? '' : 's'}.`,
+        duration: 5000,
+        action: {
+          label: 'Undo',
+          onClick: () => {
+            for (let i = snapshot.length - 1; i >= 0; i--) {
+              addEntry(window.localStorage, snapshot[i]);
+            }
+            renderHistoryList({ stagger: true });
+          },
+        },
+      });
+    });
+  }
+
+  renderHistoryList({ stagger: true });
+  setInterval(refreshRelativeTimes, 60000);
+}
+
 function initApp() {
   const seq1 = document.getElementById('seq1');
   const seq2 = document.getElementById('seq2');
@@ -1567,6 +1846,7 @@ function initApp() {
 
   initHeroPreview();
   initBackground();
+  initHistorySection();
 
   seq1.addEventListener('input', syncPreviewsAndBackground);
   seq2.addEventListener('input', syncPreviewsAndBackground);
