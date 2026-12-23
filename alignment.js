@@ -261,3 +261,37 @@ export function explainCell(result, seq1, seq2, row, col, match, mismatch, gap, 
 
   return explanation;
 }
+
+export function compareAlignments(seq1, seq2, match, mismatch, gap) {
+  const global = needlemanWunsch(seq1, seq2, match, mismatch, gap);
+  const local = smithWaterman(seq1, seq2, match, mismatch, gap);
+
+  const hasLocalRegion =
+    local.score > 0 && Array.isArray(local.startCell) && Array.isArray(local.endCell);
+
+  const region = hasLocalRegion
+    ? {
+        seq1: { start: local.startCell[0], end: local.endCell[0] },
+        seq2: { start: local.startCell[1], end: local.endCell[1] },
+      }
+    : null;
+
+  const coverage = region
+    ? {
+        seq1: seq1.length > 0 ? (region.seq1.end - region.seq1.start + 1) / seq1.length : 0,
+        seq2: seq2.length > 0 ? (region.seq2.end - region.seq2.start + 1) / seq2.length : 0,
+      }
+    : null;
+
+  return {
+    global,
+    local,
+    summary: {
+      globalScore: global.score,
+      localScore: local.score,
+      localAtLeastGlobal: local.score >= global.score,
+      region,
+      coverage,
+    },
+  };
+}

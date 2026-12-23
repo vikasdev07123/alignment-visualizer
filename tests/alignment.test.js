@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { needlemanWunsch, smithWaterman, explainCell } from '../alignment.js';
+import { needlemanWunsch, smithWaterman, explainCell, compareAlignments } from '../alignment.js';
+import { SAMPLES } from '../samples.js';
 
 test('needlemanWunsch: GATTACA vs GATACA (1, -1, -2) returns score 4', () => {
   const result = needlemanWunsch('GATTACA', 'GATACA', 1, -1, -2);
@@ -88,4 +89,59 @@ test('explainCell: row 0 or col 0 returns initialization explanation', () => {
   assert.equal(initCell.type, 'init');
   assert.equal(initCell.best, -4);
   assert.match(initCell.reason, /gap/i);
+});
+
+test('compareAlignments: TGTTACGG vs GGTTGACTA (3, -3, -2)', () => {
+  const cmp = compareAlignments('TGTTACGG', 'GGTTGACTA', 3, -3, -2);
+  assert.equal(cmp.summary.globalScore, 4);
+  assert.equal(cmp.summary.localScore, 13);
+  assert.equal(cmp.summary.localAtLeastGlobal, true);
+  assert.deepEqual(cmp.summary.region, {
+    seq1: { start: 2, end: 6 },
+    seq2: { start: 2, end: 7 },
+  });
+  assert.equal(cmp.summary.coverage.seq1, 5 / 8);
+  assert.equal(cmp.summary.coverage.seq2, 6 / 9);
+});
+
+test('compareAlignments: GCGTATAAAGCG vs TATAAA (1, -1, -2)', () => {
+  const cmp = compareAlignments('GCGTATAAAGCG', 'TATAAA', 1, -1, -2);
+  assert.equal(cmp.summary.globalScore, -6);
+  assert.equal(cmp.summary.localScore, 6);
+  assert.equal(cmp.summary.localAtLeastGlobal, true);
+  assert.deepEqual(cmp.summary.region, {
+    seq1: { start: 4, end: 9 },
+    seq2: { start: 1, end: 6 },
+  });
+});
+
+test('compareAlignments: AAAA vs TTTT (1, -1, -2) gives no local region', () => {
+  const cmp = compareAlignments('AAAA', 'TTTT', 1, -1, -2);
+  assert.equal(cmp.summary.globalScore, -4);
+  assert.equal(cmp.summary.localScore, 0);
+  assert.equal(cmp.summary.localAtLeastGlobal, true);
+  assert.equal(cmp.summary.region, null);
+  assert.equal(cmp.summary.coverage, null);
+});
+
+test('compareAlignments: GATTACA vs GATACA (1, -1, -2) equal scores', () => {
+  const cmp = compareAlignments('GATTACA', 'GATACA', 1, -1, -2);
+  assert.equal(cmp.summary.globalScore, 4);
+  assert.equal(cmp.summary.localScore, 4);
+  assert.equal(cmp.summary.localAtLeastGlobal, true);
+});
+
+test('compareAlignments: localScore >= globalScore for all global/local samples', () => {
+  for (const sample of SAMPLES) {
+    if (sample.algorithm === 'global' || sample.algorithm === 'local') {
+      const cmp = compareAlignments(
+        sample.seq1,
+        sample.seq2,
+        sample.match,
+        sample.mismatch,
+        sample.gap
+      );
+      assert.equal(cmp.summary.localAtLeastGlobal, true, `${sample.id} violated local >= global`);
+    }
+  }
 });
