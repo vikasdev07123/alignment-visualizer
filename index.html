@@ -153,8 +153,8 @@
                 <polyline points="9 15 12 12 15 15" />
               </svg>
             </div>
-            <h2>FASTA and protein</h2>
-            <span class="badge badge-soon">Coming soon</span>
+            <h2>FASTA upload</h2>
+            <span class="badge badge-ready">Ready</span>
           </div>
 
           <div class="feature-tile">
@@ -167,7 +167,7 @@
               </svg>
             </div>
             <h2>Reports and export</h2>
-            <span class="badge badge-soon">Coming soon</span>
+            <span class="badge badge-ready">Ready</span>
           </div>
         </div>
 
@@ -250,14 +250,25 @@
             <div class="field">
               <label for="seq1">Sequence 1</label>
               <textarea id="seq1" name="seq1" rows="3" placeholder="Enter first sequence (e.g. GATTACA)"></textarea>
+              <div class="fasta-row">
+                <button type="button" class="secondary-btn fasta-btn" data-target="1">Load FASTA file</button>
+                <input id="fasta-input-1" type="file" class="sr-only" accept=".fasta,.fa,.fna,.txt,text/plain" tabindex="-1" />
+              </div>
+              <div id="record-meta-1" class="record-meta" hidden></div>
               <div id="preview1" class="seq-preview"></div>
             </div>
             <div class="field">
               <label for="seq2">Sequence 2</label>
               <textarea id="seq2" name="seq2" rows="3" placeholder="Enter second sequence (e.g. GCATGCT)"></textarea>
+              <div class="fasta-row">
+                <button type="button" class="secondary-btn fasta-btn" data-target="2">Load FASTA file</button>
+                <input id="fasta-input-2" type="file" class="sr-only" accept=".fasta,.fa,.fna,.txt,text/plain" tabindex="-1" />
+              </div>
+              <div id="record-meta-2" class="record-meta" hidden></div>
               <div id="preview2" class="seq-preview"></div>
             </div>
           </div>
+          <p class="fasta-privacy-note">Files are read in your browser. Nothing is uploaded.</p>
           <div class="seq-legend" aria-label="Base color legend">
             <span>Legend:</span>
             <span class="base base-A">A</span>
@@ -305,6 +316,18 @@
         <section id="result-area" aria-live="polite"></section>
       </section>
     </main>
+
+    <dialog id="fasta-dialog" class="fasta-dialog" aria-labelledby="fasta-dialog-title">
+      <form id="fasta-dialog-form" method="dialog" class="fasta-dialog-body">
+        <h2 id="fasta-dialog-title">Choose a FASTA record</h2>
+        <p class="fasta-dialog-subtitle">This file contains multiple sequences. Pick one to load.</p>
+        <div id="fasta-record-list" class="fasta-record-list" role="radiogroup" aria-label="FASTA records"></div>
+        <div class="fasta-dialog-actions">
+          <button id="fasta-cancel-btn" type="button" class="secondary-btn">Cancel</button>
+          <button id="fasta-use-btn" type="submit" class="player-btn player-btn-primary">Load selected</button>
+        </div>
+      </form>
+    </dialog>
 
     <script type="module" src="/main.js"></script>
   </body>

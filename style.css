@@ -1265,6 +1265,211 @@ main {
   gap: 1rem;
 }
 
+.fasta-row {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.fasta-btn {
+  padding: 0.36rem 0.78rem;
+  font-size: 0.8rem;
+}
+
+.fasta-privacy-note {
+  margin: 0.65rem 0 0;
+  font-size: 0.78rem;
+  color: var(--text-muted);
+}
+
+.record-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0.32rem 0.6rem;
+  border-radius: 8px;
+  background-color: var(--primary-soft);
+  border: 1px solid color-mix(in srgb, var(--primary) 26%, transparent);
+  font-size: 0.78rem;
+  color: var(--heading);
+}
+
+.record-meta-text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.record-meta-clear {
+  flex-shrink: 0;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: none;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--heading);
+  font-size: 1rem;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.record-meta-clear:hover {
+  background-color: color-mix(in srgb, var(--primary) 18%, transparent);
+}
+
+.record-meta-clear:focus-visible {
+  outline: 2px solid var(--primary-text);
+  outline-offset: 1px;
+}
+
+textarea.is-drop-target {
+  border-color: var(--primary);
+  background-color: var(--primary-soft);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--primary) 24%, transparent);
+}
+
+.fasta-dialog {
+  width: min(520px, calc(100vw - 2rem));
+  padding: 0;
+  border: 1px solid var(--border-subtle);
+  border-radius: 16px;
+  background-color: var(--bg-card);
+  color: var(--text-main);
+  box-shadow: var(--shadow-preview);
+}
+
+.fasta-dialog::backdrop {
+  background-color: rgba(2, 6, 23, 0.55);
+}
+
+.fasta-dialog-body {
+  padding: 1.35rem 1.5rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.9rem;
+}
+
+.fasta-dialog-body h2 {
+  margin: 0;
+  font-size: 1.15rem;
+  color: var(--heading);
+}
+
+.fasta-dialog-subtitle {
+  margin: 0;
+  font-size: 0.88rem;
+  color: var(--text-muted);
+}
+
+.fasta-record-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  max-height: 300px;
+  overflow-y: auto;
+}
+
+.fasta-record-option {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.65rem;
+  padding: 0.65rem 0.75rem;
+  border: 1px solid var(--border-subtle);
+  border-radius: 10px;
+  background-color: var(--bg-raised);
+  cursor: pointer;
+}
+
+.fasta-record-option:hover {
+  border-color: color-mix(in srgb, var(--primary) 40%, var(--border-subtle));
+}
+
+.fasta-record-option input[type="radio"] {
+  width: auto;
+  margin-top: 0.2rem;
+  accent-color: var(--primary);
+}
+
+.fasta-record-info {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  min-width: 0;
+}
+
+.fasta-record-title {
+  font-size: 0.88rem;
+  font-weight: 700;
+  color: var(--heading);
+}
+
+.fasta-record-desc {
+  font-size: 0.8rem;
+  color: var(--text-muted);
+}
+
+.fasta-dialog-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.55rem;
+}
+
+/* Long alignment wrapped block view (> 120 columns) */
+.alignment-blocks {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+  font-size: 0.82rem;
+  line-height: 1.45;
+  overflow-x: auto;
+}
+
+.alignment-block {
+  display: flex;
+  flex-direction: column;
+  gap: 0.1rem;
+  padding: 0.65rem 0.8rem;
+  border-radius: 10px;
+  background-color: var(--bg-subtle);
+  border: 1px solid var(--border-subtle);
+  width: max-content;
+}
+
+.block-line {
+  display: flex;
+  align-items: baseline;
+  white-space: pre;
+}
+
+.block-pos {
+  width: 4.5ch;
+  margin-right: 1ch;
+  text-align: right;
+  color: var(--text-muted);
+  user-select: none;
+  font-variant-numeric: tabular-nums;
+}
+
+.block-char {
+  font-weight: 700;
+}
+
+.block-match {
+  color: var(--primary-text);
+  font-weight: 700;
+}
+
+.block-char.base-A { color: var(--base-A-text); background: none; border: none; }
+.block-char.base-T { color: var(--base-T-text); background: none; border: none; }
+.block-char.base-G { color: var(--base-G-text); background: none; border: none; }
+.block-char.base-C { color: var(--base-C-text); background: none; border: none; }
+.block-char.base-U { color: var(--base-U-text); background: none; border: none; }
+.block-char.base-gap { color: var(--base-gap-text); background: none; border: none; }
+
 .scoring-row {
   display: flex;
   gap: 1rem;

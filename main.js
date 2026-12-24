@@ -28,6 +28,296 @@ const SCRAMBLE_CHARS = ['A', 'T', 'G', 'C'];
 const previousPreviewLengths = new Map();
 let decodeTimers = [];
 let playerState = null;
+const sequenceRecords = { 1: null, 2: null };
+const MAX_FASTA_BYTES = 1024 * 1024;
+const LONG_MATRIX_THRESHOLD = 2500;
+const LONG_ALIGNMENT_THRESHOLD = 120;
+
+function renderBlockAlignment(alignedSeq1, alignedSeq2, startPos1 = 1, startPos2 = 1) {
+  const blocksWrap = document.createElement('div');
+  blocksWrap.className = 'alignment-blocks';
+  const BLOCK_SIZE = 60;
+  let pos1 = startPos1;
+  let pos2 = startPos2;
+
+  for (let start = 0; start < alignedSeq1.length; start += BLOCK_SIZE) {
+    const slice1 = alignedSeq1.slice(start, start + BLOCK_SIZE);
+    const slice2 = alignedSeq2.slice(start, start + BLOCK_SIZE);
+
+    const block = document.createElement('div');
+    block.className = 'alignment-block';
+
+    const makeSeqLine = (slice, startPos) => {
+      const line = document.createElement('div');
+      line.className = 'block-line';
+      const posEl = document.createElement('span');
+      posEl.className = 'block-pos';
+      posEl.textContent = String(startPos);
+      line.appendChild(posEl);
+
+      for (const ch of slice) {
+        const span = document.createElement('span');
+        span.className = 'block-char';
+        span.textContent = ch;
+        if (ch === '-') {
+          span.classList.add('base-gap');
+        } else if (VALID_BASES.has(ch)) {
+          span.classList.add(`base-${ch}`);
+        }
+        line.appendChild(span);
+      }
+      return line;
+    };
+
+    const matchLine = document.createElement('div');
+    matchLine.className = 'block-line';
+    const blankPos = document.createElement('span');
+    blankPos.className = 'block-pos';
+    blankPos.textContent = '';
+    matchLine.appendChild(blankPos);
+
+    const matchChars = document.createElement('span');
+    matchChars.className = 'block-match';
+    let mStr = '';
+    for (let i = 0; i < slice1.length; i++) {
+      mStr += slice1[i] !== '-' && slice1[i] === slice2[i] ? '|' : ' ';
+    }
+    matchChars.textContent = mStr;
+    matchLine.appendChild(matchChars);
+
+    block.append(makeSeqLine(slice1, pos1), matchLine, makeSeqLine(slice2, pos2));
+    blocksWrap.appendChild(block);
+
+    for (const ch of slice1) {
+      if (ch !== '-') pos1 += 1;
+    }
+    for (const ch of slice2) {
+      if (ch !== '-') pos2 += 1;
+    }
+  }
+
+  return blocksWrap;
+}
+
+function setRecordMeta(slot, record) {
+  sequenceRecords[slot] = record ? { id: record.id, description: record.description || '' } : null;
+  const host = document.getElementById(`record-meta-${slot}`);
+  if (!host) return;
+
+  host.innerHTML = '';
+  if (!record) {
+    host.hidden = true;
+    return;
+  }
+
+  const text = document.createElement('span');
+  text.className = 'record-meta-text';
+  text.textContent = record.description ? `${record.id} — ${record.description}` : record.id;
+
+  const clearBtn = document.createElement('button');
+  clearBtn.type = 'button';
+  clearBtn.className = 'record-meta-clear';
+  clearBtn.setAttribute('aria-label', `Clear FASTA metadata for Sequence ${slot}`);
+  clearBtn.textContent = '×';
+  clearBtn.addEventListener('click', () => setRecordMeta(slot, null));
+
+  host.append(text, clearBtn);
+  host.hidden = false;
+}
+
+function applyFastaRecord(slot, record) {
+  const textarea = document.getElementById(`seq${slot}`);
+  if (!textarea) return;
+
+  textarea.value = record.sequence;
+  setRecordMeta(slot, record);
+  syncPreviewsAndBackground();
+
+  showToast({
+    type: 'success',
+    title: `Loaded ${record.id} (${record.sequence.length} letters)`,
+    message: record.description || `Sequence ${slot} updated.`,
+  });
+}
+
+function openFastaPickerDialog(records, onSelect) {
+  const dialog = document.getElementById('fasta-dialog');
+  const form = document.getElementById('fasta-dialog-form');
+  const list = document.getElementById('fasta-record-list');
+  const cancelBtn = document.getElementById('fasta-cancel-btn');
+
+  if (!dialog || !form || !list || !cancelBtn) {
+    if (records[0]) onSelect(records[0]);
+    return;
+  }
+
+  list.innerHTML = '';
+  records.forEach((rec, idx) => {
+    const label = document.createElement('label');
+    label.className = 'fasta-record-option';
+
+    const radio = document.createElement('input');
+    radio.type = 'radio';
+    radio.name = 'fasta-record';
+    radio.value = String(idx);
+    if (idx === 0) radio.checked = true;
+
+    const info = document.createElement('span');
+    info.className = 'fasta-record-info';
+
+    const title = document.createElement('span');
+    title.className = 'fasta-record-title';
+    title.textContent = `${rec.id} (${rec.sequence.length} letters · ${detectType(rec.sequence)})`;
+
+    info.appendChild(title);
+    if (rec.description) {
+      const desc = document.createElement('span');
+      desc.className = 'fasta-record-desc';
+      desc.textContent = rec.description;
+      info.appendChild(desc);
+    }
+
+    label.append(radio, info);
+    list.appendChild(label);
+  });
+
+  const previouslyFocused = document.activeElement;
+
+  const cleanup = () => {
+    form.removeEventListener('submit', onSubmit);
+    cancelBtn.removeEventListener('click', onCancel);
+    dialog.removeEventListener('close', onClose);
+  };
+
+  const onSubmit = (event) => {
+    event.preventDefault();
+    const checked = form.querySelector('input[name="fasta-record"]:checked');
+    const idx = checked ? Number(checked.value) : 0;
+    dialog.close('confirm');
+    cleanup();
+    if (records[idx]) onSelect(records[idx]);
+  };
+
+  const onCancel = () => {
+    dialog.close('cancel');
+  };
+
+  const onClose = () => {
+    cleanup();
+    if (previouslyFocused && typeof previouslyFocused.focus === 'function') {
+      previouslyFocused.focus();
+    }
+  };
+
+  form.addEventListener('submit', onSubmit);
+  cancelBtn.addEventListener('click', onCancel);
+  dialog.addEventListener('close', onClose);
+
+  if (typeof dialog.showModal === 'function') {
+    dialog.showModal();
+  } else {
+    dialog.setAttribute('open', '');
+  }
+
+  const firstRadio = list.querySelector('input[type="radio"]');
+  if (firstRadio) {
+    firstRadio.focus();
+  }
+}
+
+async function handleFastaFile(slot, file) {
+  if (!file) return;
+
+  if (file.size > MAX_FASTA_BYTES) {
+    showResultMessage(`File "${file.name}" is larger than 1 MB. Please choose a smaller file.`, true);
+    showToast({
+      type: 'error',
+      title: 'File too large',
+      message: 'FASTA files must be 1 MB or smaller.',
+    });
+    return;
+  }
+
+  try {
+    const text = await file.text();
+    const records = parseFasta(text);
+    if (records.length === 0) {
+      showResultMessage(`No sequence records found in "${file.name}".`, true);
+      showToast({
+        type: 'error',
+        title: 'Empty FASTA file',
+        message: 'Could not find any sequence data in that file.',
+      });
+      return;
+    }
+
+    if (records.length === 1) {
+      applyFastaRecord(slot, records[0]);
+    } else {
+      openFastaPickerDialog(records, (chosen) => applyFastaRecord(slot, chosen));
+    }
+  } catch {
+    showResultMessage(`Could not read "${file.name}".`, true);
+    showToast({
+      type: 'error',
+      title: 'Read failed',
+      message: 'Unable to read the selected file in your browser.',
+    });
+  }
+}
+
+function initFastaInputs() {
+  for (const slot of [1, 2]) {
+    const btn = document.querySelector(`.fasta-btn[data-target="${slot}"]`);
+    const fileInput = document.getElementById(`fasta-input-${slot}`);
+    const textarea = document.getElementById(`seq${slot}`);
+
+    if (btn && fileInput) {
+      btn.addEventListener('click', () => {
+        fileInput.value = '';
+        fileInput.click();
+      });
+
+      fileInput.addEventListener('change', () => {
+        const file = fileInput.files && fileInput.files[0];
+        if (file) {
+          handleFastaFile(slot, file);
+        }
+      });
+    }
+
+    if (textarea) {
+      textarea.addEventListener('dragover', (event) => {
+        event.preventDefault();
+        textarea.classList.add('is-drop-target');
+      });
+
+      textarea.addEventListener('dragleave', () => {
+        textarea.classList.remove('is-drop-target');
+      });
+
+      textarea.addEventListener('drop', (event) => {
+        event.preventDefault();
+        textarea.classList.remove('is-drop-target');
+        const file = event.dataTransfer && event.dataTransfer.files && event.dataTransfer.files[0];
+        if (file) {
+          handleFastaFile(slot, file);
+        }
+      });
+
+      textarea.addEventListener('paste', (event) => {
+        const pasted = event.clipboardData ? event.clipboardData.getData('text') : '';
+        if (pasted && pasted.trimStart().startsWith('>')) {
+          event.preventDefault();
+          const records = parseFasta(pasted);
+          if (records.length > 0) {
+            applyFastaRecord(slot, records[0]);
+          }
+        }
+      });
+    }
+  }
+}
 
 function stopPlayerTimer() {
   if (playerState && playerState.timerId !== null) {
@@ -1002,66 +1292,77 @@ function renderAlignment(
   srSummary.textContent = `Sequence 1 aligned: ${alignedSeq1}. Sequence 2 aligned: ${alignedSeq2}.`;
   container.appendChild(srSummary);
 
+  let matches = 0;
+  let mismatches = 0;
+  let gaps = 0;
+  const isLongAlignment = alignedSeq1.length > LONG_ALIGNMENT_THRESHOLD;
+
+  const columns = [];
   const wrapper = document.createElement('div');
   wrapper.className = 'alignment-wrapper';
   wrapper.setAttribute('aria-hidden', 'true');
 
-  const row1 = document.createElement('div');
-  row1.className = 'alignment-row';
+  if (isLongAlignment) {
+    for (let i = 0; i < alignedSeq1.length; i++) {
+      const c1 = alignedSeq1[i];
+      const c2 = alignedSeq2[i];
+      if (c1 === '-' || c2 === '-') gaps += 1;
+      else if (c1 === c2) matches += 1;
+      else mismatches += 1;
+    }
+    wrapper.appendChild(renderBlockAlignment(alignedSeq1, alignedSeq2, 1, 1));
+  } else {
+    const row1 = document.createElement('div');
+    row1.className = 'alignment-row';
 
-  const matchRow = document.createElement('div');
-  matchRow.className = 'alignment-row';
+    const matchRow = document.createElement('div');
+    matchRow.className = 'alignment-row';
 
-  const row2 = document.createElement('div');
-  row2.className = 'alignment-row';
+    const row2 = document.createElement('div');
+    row2.className = 'alignment-row';
 
-  let matches = 0;
-  let mismatches = 0;
-  let gaps = 0;
+    for (let i = 0; i < alignedSeq1.length; i++) {
+      const c1 = alignedSeq1[i];
+      const c2 = alignedSeq2[i];
 
-  const columns = [];
+      let isMatch = false;
+      if (c1 === '-' || c2 === '-') {
+        gaps += 1;
+      } else if (c1 === c2) {
+        matches += 1;
+        isMatch = true;
+      } else {
+        mismatches += 1;
+      }
 
-  for (let i = 0; i < alignedSeq1.length; i++) {
-    const c1 = alignedSeq1[i];
-    const c2 = alignedSeq2[i];
+      const tile1 = document.createElement('span');
+      const tile2 = document.createElement('span');
+      const marker = document.createElement('span');
+      marker.className = 'match-marker';
 
-    let isMatch = false;
-    if (c1 === '-' || c2 === '-') {
-      gaps += 1;
-    } else if (c1 === c2) {
-      matches += 1;
-      isMatch = true;
-    } else {
-      mismatches += 1;
+      if (reducedMotion) {
+        applyBaseStyle(tile1, c1);
+        applyBaseStyle(tile2, c2);
+        marker.textContent = isMatch ? '|' : ' ';
+      } else {
+        tile1.className = 'base decode-pending';
+        tile1.textContent = randomBaseChar();
+        tile2.className = 'base decode-pending';
+        tile2.textContent = randomBaseChar();
+        marker.textContent = ' ';
+      }
+
+      row1.appendChild(tile1);
+      row2.appendChild(tile2);
+      matchRow.appendChild(marker);
+
+      columns.push({ c1, c2, isMatch, tile1, tile2, marker, locked: reducedMotion });
     }
 
-    const tile1 = document.createElement('span');
-    const tile2 = document.createElement('span');
-    const marker = document.createElement('span');
-    marker.className = 'match-marker';
-
-    if (reducedMotion) {
-      applyBaseStyle(tile1, c1);
-      applyBaseStyle(tile2, c2);
-      marker.textContent = isMatch ? '|' : ' ';
-    } else {
-      tile1.className = 'base decode-pending';
-      tile1.textContent = randomBaseChar();
-      tile2.className = 'base decode-pending';
-      tile2.textContent = randomBaseChar();
-      marker.textContent = ' ';
-    }
-
-    row1.appendChild(tile1);
-    row2.appendChild(tile2);
-    matchRow.appendChild(marker);
-
-    columns.push({ c1, c2, isMatch, tile1, tile2, marker, locked: reducedMotion });
+    wrapper.appendChild(row1);
+    wrapper.appendChild(matchRow);
+    wrapper.appendChild(row2);
   }
-
-  wrapper.appendChild(row1);
-  wrapper.appendChild(matchRow);
-  wrapper.appendChild(row2);
   container.appendChild(wrapper);
 
   if (positionsText) {
@@ -1085,7 +1386,7 @@ function renderAlignment(
 
   resultArea.appendChild(container);
 
-  if (reducedMotion || columns.length === 0) {
+  if (reducedMotion || isLongAlignment || columns.length === 0) {
     if (typeof onRevealComplete === 'function') {
       onRevealComplete({ matches, mismatches, gaps });
     }
@@ -1254,26 +1555,30 @@ function renderStaticCompareAlignment(alignedSeq1, alignedSeq2, positionsText = 
   const wrapper = document.createElement('div');
   wrapper.className = 'alignment-wrapper';
 
-  const row1 = document.createElement('div');
-  row1.className = 'alignment-row';
-  const matchRow = document.createElement('div');
-  matchRow.className = 'alignment-row';
-  const row2 = document.createElement('div');
-  row2.className = 'alignment-row';
+  if (alignedSeq1.length > LONG_ALIGNMENT_THRESHOLD) {
+    wrapper.appendChild(renderBlockAlignment(alignedSeq1, alignedSeq2, 1, 1));
+  } else {
+    const row1 = document.createElement('div');
+    row1.className = 'alignment-row';
+    const matchRow = document.createElement('div');
+    matchRow.className = 'alignment-row';
+    const row2 = document.createElement('div');
+    row2.className = 'alignment-row';
 
-  for (let i = 0; i < alignedSeq1.length; i++) {
-    const c1 = alignedSeq1[i];
-    const c2 = alignedSeq2[i];
-    row1.appendChild(createBaseTile(c1));
-    row2.appendChild(createBaseTile(c2));
+    for (let i = 0; i < alignedSeq1.length; i++) {
+      const c1 = alignedSeq1[i];
+      const c2 = alignedSeq2[i];
+      row1.appendChild(createBaseTile(c1));
+      row2.appendChild(createBaseTile(c2));
 
-    const marker = document.createElement('span');
-    marker.className = 'match-marker';
-    marker.textContent = c1 !== '-' && c1 === c2 ? '|' : ' ';
-    matchRow.appendChild(marker);
+      const marker = document.createElement('span');
+      marker.className = 'match-marker';
+      marker.textContent = c1 !== '-' && c1 === c2 ? '|' : ' ';
+      matchRow.appendChild(marker);
+    }
+
+    wrapper.append(row1, matchRow, row2);
   }
-
-  wrapper.append(row1, matchRow, row2);
   container.appendChild(wrapper);
 
   if (positionsText) {
@@ -1595,6 +1900,59 @@ function handleAlignClick() {
   }
 
   resultArea.innerHTML = '';
+
+  // For long sequences (len1 * len2 > 2500), skip the matrix and step player.
+  if (seq1.length * seq2.length > LONG_MATRIX_THRESHOLD) {
+    const stats = computeAlignmentStats(result.alignedSeq1, result.alignedSeq2);
+    const { grid: statsGrid, scoreValueEl } = renderStatCards(result.score, stats);
+    resultArea.appendChild(statsGrid);
+    if (scoreValueEl) {
+      renderOdometer(scoreValueEl, result.score);
+    }
+
+    addEntry(window.localStorage, {
+      seq1,
+      seq2,
+      algorithm: mode,
+      match,
+      mismatch,
+      gap,
+      score: result.score,
+      identity: stats.identity,
+      length: stats.length,
+    });
+    renderHistoryList();
+
+    const note = document.createElement('p');
+    note.className = 'result-message compare-matrix-note';
+    note.textContent = 'Matrix hidden for long sequences.';
+    resultArea.appendChild(note);
+
+    const alignmentHost = document.createElement('div');
+    alignmentHost.className = 'alignment-host';
+    resultArea.appendChild(alignmentHost);
+
+    const positionsText =
+      isLocal && result.startCell && result.endCell
+        ? `Sequence 1: positions ${result.startCell[0]} to ${result.endCell[0]} · Sequence 2: positions ${result.startCell[1]} to ${result.endCell[1]}`
+        : '';
+
+    renderAlignment(
+      result.alignedSeq1,
+      result.alignedSeq2,
+      0,
+      ({ matches, mismatches, gaps }) => {
+        showToast({
+          type: 'success',
+          title: 'Alignment complete',
+          message: `Score ${result.score}, ${matches} matches, ${mismatches} mismatches, ${gaps} gaps`,
+        });
+      },
+      positionsText,
+      alignmentHost
+    );
+    return;
+  }
 
   const statsHost = document.createElement('div');
   statsHost.className = 'stats-host';
@@ -2295,6 +2653,7 @@ function initApp() {
   initHeroPreview();
   initBackground();
   initHistorySection();
+  initFastaInputs();
   initSampleLibrary({
     onLoadSample: (sample) => loadSample(sample, { runAlignment: true }),
   });
