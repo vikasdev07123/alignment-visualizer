@@ -3210,9 +3210,29 @@ function initLearnShell() {
   const pillNav = learnPage ? learnPage.querySelector('.learn-pill-nav') : null;
   if (!learnPage || !pillNav) return;
 
+  const scroller = pillNav.querySelector('.learn-pill-scroller') || pillNav;
   const pills = [...pillNav.querySelectorAll('.learn-pill[data-section]')];
   const sections = [...learnPage.querySelectorAll('.learn-section[id]')];
   const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  const updatePillFades = () => {
+    const max = scroller.scrollWidth - scroller.clientWidth;
+    scroller.classList.toggle('fade-left', scroller.scrollLeft > 2);
+    scroller.classList.toggle('fade-right', max > 2 && scroller.scrollLeft < max - 2);
+  };
+  scroller.addEventListener('scroll', updatePillFades, { passive: true });
+  window.addEventListener('resize', updatePillFades, { passive: true });
+  window.addEventListener('hashchange', () => setTimeout(updatePillFades, 0));
+  updatePillFades();
+
+  const scrollPillIntoView = (pill) => {
+    if (!pill || scroller.scrollWidth <= scroller.clientWidth) return;
+    pill.scrollIntoView({
+      behavior: reducedMotion ? 'auto' : 'smooth',
+      inline: 'nearest',
+      block: 'nearest',
+    });
+  };
 
   pills.forEach((pill) => {
     pill.addEventListener('click', (event) => {
@@ -3221,7 +3241,9 @@ function initLearnShell() {
       if (target) {
         target.scrollIntoView({ behavior: reducedMotion ? 'auto' : 'smooth', block: 'start' });
       }
+      scrollPillIntoView(pill);
     });
+    pill.addEventListener('focus', () => scrollPillIntoView(pill));
   });
 
   // Reading progress bar (transform: scaleX only)
@@ -3261,6 +3283,7 @@ function initLearnShell() {
               pill.classList.toggle('is-active', isMatch);
               if (isMatch) {
                 pill.setAttribute('aria-current', 'true');
+                scrollPillIntoView(pill);
               } else {
                 pill.removeAttribute('aria-current');
               }
