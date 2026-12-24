@@ -2628,7 +2628,7 @@ function navigateToRoute(moveFocus = false) {
     }
   }
 
-  const navLinks = document.querySelectorAll('.nav-links a[data-route]');
+  const navLinks = document.querySelectorAll('.nav-links a[data-route], .drawer-nav a[data-route]');
   for (const link of navLinks) {
     if (link.dataset.route === page) {
       link.setAttribute('aria-current', 'page');
@@ -2658,6 +2658,15 @@ function syncThemeUI(theme) {
     const label = theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme';
     toggleBtn.setAttribute('aria-label', label);
     toggleBtn.setAttribute('aria-pressed', String(theme === 'dark'));
+  }
+
+  const drawerThemeBtn = document.getElementById('drawer-theme-toggle');
+  const drawerThemeLabel = document.getElementById('drawer-theme-label');
+  if (drawerThemeBtn) {
+    drawerThemeBtn.setAttribute('aria-pressed', String(theme === 'dark'));
+  }
+  if (drawerThemeLabel) {
+    drawerThemeLabel.textContent = theme === 'dark' ? 'Dark theme' : 'Light theme';
   }
 
   const meta = document.getElementById('theme-color-meta');
@@ -2692,30 +2701,36 @@ function syncAccentSwatches() {
 
   const nameEl = document.getElementById('accent-current-name');
   if (nameEl) nameEl.textContent = accentObj.name;
+  const drawerNameEl = document.getElementById('drawer-accent-name');
+  if (drawerNameEl) drawerNameEl.textContent = accentObj.name;
 
   const resetBtn = document.getElementById('accent-reset-btn');
   if (resetBtn) resetBtn.hidden = current === DEFAULT_ACCENT_ID;
 
-  const container = document.getElementById('accent-swatches');
-  if (!container) return;
+  const containers = [
+    document.getElementById('accent-swatches'),
+    document.getElementById('drawer-accent-swatches'),
+  ].filter(Boolean);
 
-  container.querySelectorAll('.accent-swatch').forEach((btn) => {
-    const a = getAccentById(btn.dataset.accent);
-    const colors = a[theme];
-    const isSelected = a.id === current;
+  for (const container of containers) {
+    container.querySelectorAll('.accent-swatch').forEach((btn) => {
+      const a = getAccentById(btn.dataset.accent);
+      const colors = a[theme];
+      const isSelected = a.id === current;
 
-    btn.setAttribute('aria-checked', String(isSelected));
-    btn.setAttribute('tabindex', isSelected ? '0' : '-1');
-    btn.style.setProperty('--swatch-color', colors.primary);
-    btn.style.setProperty('--swatch-on', colors.onPrimary);
+      btn.setAttribute('aria-checked', String(isSelected));
+      btn.setAttribute('tabindex', isSelected ? '0' : '-1');
+      btn.style.setProperty('--swatch-color', colors.primary);
+      btn.style.setProperty('--swatch-on', colors.onPrimary);
 
-    const dot = btn.querySelector('.accent-swatch-dot');
-    if (dot) {
-      dot.innerHTML = isSelected
-        ? '<svg class="accent-swatch-check" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" pathLength="1" /></svg>'
-        : '';
-    }
-  });
+      const dot = btn.querySelector('.accent-swatch-dot');
+      if (dot) {
+        dot.innerHTML = isSelected
+          ? '<svg class="accent-swatch-check" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" pathLength="1" /></svg>'
+          : '';
+      }
+    });
+  }
 }
 
 function applyAccent(id) {
@@ -2778,6 +2793,22 @@ function initAccentPicker() {
   const resetBtn = document.getElementById('accent-reset-btn');
   if (!toggleBtn || !popover || !swatches) return;
 
+  let closeTimer = null;
+
+  const setOpen = (open, returnFocus = false) => {
+    clearTimeout(closeTimer);
+    closeTimer = null;
+    popover.hidden = !open;
+    toggleBtn.setAttribute('aria-expanded', String(open));
+    if (open) {
+      syncAccentSwatches();
+      const active = swatches.querySelector('.accent-swatch[aria-checked="true"]') || buttons()[0];
+      if (active) active.focus();
+    } else if (returnFocus) {
+      toggleBtn.focus();
+    }
+  };
+
   swatches.innerHTML = '';
   for (const accent of ACCENTS) {
     const btn = document.createElement('button');
@@ -2793,6 +2824,8 @@ function initAccentPicker() {
 
     btn.addEventListener('click', () => {
       switchAccent(accent.id, btn);
+      clearTimeout(closeTimer);
+      closeTimer = setTimeout(() => setOpen(false, false), 300);
     });
     swatches.appendChild(btn);
   }
@@ -2812,6 +2845,8 @@ function initAccentPicker() {
     } else if (event.key === 'Enter' || event.key === ' ') {
       event.preventDefault();
       switchAccent(list[idx].dataset.accent, list[idx]);
+      clearTimeout(closeTimer);
+      closeTimer = setTimeout(() => setOpen(false, true), 300);
       return;
     }
 
@@ -2822,18 +2857,6 @@ function initAccentPicker() {
     }
   });
 
-  const setOpen = (open, returnFocus = false) => {
-    popover.hidden = !open;
-    toggleBtn.setAttribute('aria-expanded', String(open));
-    if (open) {
-      syncAccentSwatches();
-      const active = swatches.querySelector('.accent-swatch[aria-checked="true"]') || buttons()[0];
-      if (active) active.focus();
-    } else if (returnFocus) {
-      toggleBtn.focus();
-    }
-  };
-
   toggleBtn.addEventListener('click', () => {
     setOpen(popover.hidden);
   });
@@ -2841,6 +2864,8 @@ function initAccentPicker() {
   if (resetBtn) {
     resetBtn.addEventListener('click', () => {
       switchAccent(DEFAULT_ACCENT_ID, resetBtn);
+      clearTimeout(closeTimer);
+      closeTimer = setTimeout(() => setOpen(false, false), 300);
     });
   }
 
@@ -2857,14 +2882,243 @@ function initAccentPicker() {
     }
   });
 
+  window.addEventListener(
+    'scroll',
+    () => {
+      if (!popover.hidden) {
+        setOpen(false, false);
+      }
+    },
+    { passive: true }
+  );
+
   syncAccentSwatches();
 }
 
-function handleThemeToggle() {
+function initMobileDrawerAndHeader() {
+  const header = document.getElementById('site-header');
+  const menuToggle = document.getElementById('menu-toggle');
+  const drawer = document.getElementById('mobile-drawer');
+  const backdrop = document.getElementById('drawer-backdrop');
+  const closeBtn = document.getElementById('drawer-close');
+  const mainEl = document.getElementById('main-content');
+  const drawerSwatches = document.getElementById('drawer-accent-swatches');
+  const drawerThemeBtn = document.getElementById('drawer-theme-toggle');
+  const reducedMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  let isOpen = false;
+  let lastScrollY = window.scrollY || 0;
+
+  const updateHeaderOffset = (hidden) => {
+    const h = header ? Math.round(header.getBoundingClientRect().height) : 62;
+    document.documentElement.style.setProperty('--header-offset', hidden ? '0px' : `${h}px`);
+  };
+  updateHeaderOffset(false);
+
+  // Build inline accent swatches inside the drawer
+  if (drawerSwatches) {
+    drawerSwatches.innerHTML = '';
+    for (const accent of ACCENTS) {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'accent-swatch';
+      btn.setAttribute('role', 'radio');
+      btn.setAttribute('aria-label', accent.name);
+      btn.dataset.accent = accent.id;
+      const dot = document.createElement('span');
+      dot.className = 'accent-swatch-dot';
+      btn.appendChild(dot);
+      btn.addEventListener('click', () => switchAccent(accent.id, btn));
+      drawerSwatches.appendChild(btn);
+    }
+
+    drawerSwatches.addEventListener('keydown', (event) => {
+      const list = [...drawerSwatches.querySelectorAll('.accent-swatch')];
+      const idx = list.indexOf(document.activeElement);
+      if (idx === -1) return;
+      let nextIdx = -1;
+      if (event.key === 'ArrowRight' || event.key === 'ArrowDown') {
+        nextIdx = (idx + 1) % list.length;
+      } else if (event.key === 'ArrowLeft' || event.key === 'ArrowUp') {
+        nextIdx = (idx - 1 + list.length) % list.length;
+      } else if (event.key === 'Enter' || event.key === ' ') {
+        event.preventDefault();
+        switchAccent(list[idx].dataset.accent, list[idx]);
+        return;
+      }
+      if (nextIdx >= 0) {
+        event.preventDefault();
+        list[nextIdx].focus();
+        switchAccent(list[nextIdx].dataset.accent, list[nextIdx]);
+      }
+    });
+  }
+
+  if (drawerThemeBtn) {
+    drawerThemeBtn.addEventListener('click', () => handleThemeToggle(drawerThemeBtn));
+  }
+
+  const getFocusable = () =>
+    drawer
+      ? [...drawer.querySelectorAll('a[href], button:not([disabled]), [tabindex]:not([tabindex="-1"])')].filter(
+          (el) => !el.hidden && el.offsetParent !== null
+        )
+      : [];
+
+  const setDrawerOpen = (open, returnFocus = true) => {
+    if (!drawer || !backdrop || !menuToggle) return;
+    if (open === isOpen) return;
+    isOpen = open;
+    menuToggle.setAttribute('aria-expanded', String(open));
+
+    if (open) {
+      if (header) {
+        header.classList.remove('is-hidden');
+        updateHeaderOffset(false);
+      }
+      const scrollbarW = window.innerWidth - document.documentElement.clientWidth;
+      document.body.style.overflow = 'hidden';
+      if (scrollbarW > 0) {
+        document.body.style.paddingRight = `${scrollbarW}px`;
+      }
+      if (header) header.setAttribute('inert', '');
+      if (mainEl) mainEl.setAttribute('inert', '');
+
+      backdrop.hidden = false;
+      drawer.hidden = false;
+      requestAnimationFrame(() => {
+        backdrop.classList.add('is-open');
+        drawer.classList.add('is-open');
+        const first = closeBtn || getFocusable()[0];
+        if (first) first.focus();
+      });
+    } else {
+      backdrop.classList.remove('is-open');
+      drawer.classList.remove('is-open');
+      document.body.style.overflow = '';
+      document.body.style.paddingRight = '';
+      if (header) header.removeAttribute('inert');
+      if (mainEl) mainEl.removeAttribute('inert');
+
+      const delay = reducedMotion() ? 0 : 250;
+      setTimeout(() => {
+        if (!isOpen) {
+          backdrop.hidden = true;
+          drawer.hidden = true;
+        }
+      }, delay);
+
+      if (returnFocus) {
+        menuToggle.focus();
+      }
+    }
+  };
+
+  if (menuToggle) {
+    menuToggle.addEventListener('click', () => setDrawerOpen(!isOpen));
+  }
+  if (closeBtn) {
+    closeBtn.addEventListener('click', () => setDrawerOpen(false, true));
+  }
+  if (backdrop) {
+    backdrop.addEventListener('click', () => setDrawerOpen(false, true));
+  }
+
+  if (drawer) {
+    drawer.querySelectorAll('.drawer-link').forEach((link) => {
+      link.addEventListener('click', () => setDrawerOpen(false, false));
+    });
+
+    // Swipe right to close (threshold 80px)
+    let startX = 0;
+    let dragging = false;
+    drawer.addEventListener('pointerdown', (e) => {
+      if (e.pointerType === 'mouse' && e.button !== 0) return;
+      startX = e.clientX;
+      dragging = true;
+    });
+    drawer.addEventListener('pointermove', (e) => {
+      if (!dragging || !isOpen) return;
+      const dx = Math.max(0, e.clientX - startX);
+      if (dx > 6 && !reducedMotion()) {
+        drawer.style.transform = `translateX(${dx}px)`;
+      }
+    });
+    const endSwipe = (e) => {
+      if (!dragging) return;
+      dragging = false;
+      const dx = e.clientX - startX;
+      drawer.style.transform = '';
+      if (dx >= 80) {
+        setDrawerOpen(false, true);
+      }
+    };
+    drawer.addEventListener('pointerup', endSwipe);
+    drawer.addEventListener('pointercancel', endSwipe);
+
+    // Focus trap inside drawer
+    drawer.addEventListener('keydown', (event) => {
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        setDrawerOpen(false, true);
+        return;
+      }
+      if (event.key !== 'Tab') return;
+      const focusable = getFocusable();
+      if (focusable.length === 0) return;
+      const first = focusable[0];
+      const last = focusable[focusable.length - 1];
+      if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault();
+        first.focus();
+      }
+    });
+  }
+
+  window.addEventListener('hashchange', () => {
+    if (isOpen) setDrawerOpen(false, false);
+  });
+
+  window.addEventListener('resize', () => {
+    if (isOpen && window.innerWidth >= 900) {
+      setDrawerOpen(false, false);
+    }
+    updateHeaderOffset(header ? header.classList.contains('is-hidden') : false);
+  });
+
+  // Auto-hide header on scroll down, show on scroll up
+  window.addEventListener(
+    'scroll',
+    () => {
+      if (!header) return;
+      const currentY = window.scrollY || 0;
+      const headerHasFocus = header.contains(document.activeElement);
+      if (reducedMotion() || isOpen || headerHasFocus || currentY <= 80) {
+        header.classList.remove('is-hidden');
+        updateHeaderOffset(false);
+      } else if (currentY > lastScrollY + 6) {
+        header.classList.add('is-hidden');
+        updateHeaderOffset(true);
+      } else if (currentY < lastScrollY - 6) {
+        header.classList.remove('is-hidden');
+        updateHeaderOffset(false);
+      }
+      lastScrollY = currentY;
+    },
+    { passive: true }
+  );
+
+  syncAccentSwatches();
+}
+
+function handleThemeToggle(originEl = null) {
   const current = getCurrentTheme();
   const next = current === 'dark' ? 'light' : 'dark';
   const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const toggleBtn = document.getElementById('theme-toggle');
+  const toggleBtn = originEl && originEl.getBoundingClientRect ? originEl : document.getElementById('theme-toggle');
 
   if (!document.startViewTransition || reducedMotion || !toggleBtn) {
     applyTheme(next);
@@ -3506,6 +3760,7 @@ function initApp() {
     themeToggle.addEventListener('click', handleThemeToggle);
   }
   initAccentPicker();
+  initMobileDrawerAndHeader();
 
   initHeroPreview();
   initBackground();

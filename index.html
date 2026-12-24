@@ -62,7 +62,7 @@
     <a class="skip-link" href="#main-content">Skip to main content</a>
     <canvas id="bg-canvas" aria-hidden="true"></canvas>
 
-    <header class="site-header">
+    <header class="site-header" id="site-header">
       <nav class="top-nav" aria-label="Primary navigation">
         <a class="nav-brand" href="#home">
           <svg class="brand-icon" width="24" height="24" viewBox="0 0 24 24" fill="none" aria-hidden="true">
@@ -72,8 +72,23 @@
             <line x1="9.5" y1="12" x2="14.5" y2="12" stroke="var(--base-G)" stroke-width="1.8" stroke-linecap="round" />
             <line x1="8.2" y1="17.5" x2="15.8" y2="17.5" stroke="var(--base-T)" stroke-width="1.8" stroke-linecap="round" />
           </svg>
-          <span>Alignment Visualizer</span>
+          <span class="brand-name-full">Alignment Visualizer</span>
+          <span class="brand-name-short" aria-hidden="true">Alignment</span>
         </a>
+        <button
+          id="menu-toggle"
+          class="menu-toggle"
+          type="button"
+          aria-label="Open menu"
+          aria-expanded="false"
+          aria-controls="mobile-drawer"
+        >
+          <span class="hamburger-box" aria-hidden="true">
+            <span class="hamburger-line line-1"></span>
+            <span class="hamburger-line line-2"></span>
+            <span class="hamburger-line line-3"></span>
+          </span>
+        </button>
         <div class="nav-links">
           <a href="#home" data-route="home">Home</a>
           <a href="#learn" data-route="learn">Learn</a>
@@ -131,6 +146,101 @@
         </div>
       </nav>
     </header>
+
+    <div id="drawer-backdrop" class="drawer-backdrop" hidden></div>
+    <aside
+      id="mobile-drawer"
+      class="mobile-drawer"
+      role="dialog"
+      aria-modal="true"
+      aria-label="Menu"
+      hidden
+    >
+      <div class="drawer-header">
+        <span class="drawer-title">Menu</span>
+        <button
+          id="drawer-close"
+          class="drawer-close"
+          type="button"
+          aria-label="Close menu"
+        >
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true">
+            <line x1="6" y1="6" x2="18" y2="18" />
+            <line x1="18" y1="6" x2="6" y2="18" />
+          </svg>
+        </button>
+      </div>
+
+      <nav class="drawer-nav" aria-label="Mobile navigation">
+        <a href="#home" data-route="home" class="drawer-link">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M3 10.5L12 3l9 7.5" />
+            <path d="M5 9.5V20h14V9.5" />
+          </svg>
+          <span>Home</span>
+        </a>
+        <a href="#learn" data-route="learn" class="drawer-link">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20" />
+            <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z" />
+          </svg>
+          <span>Learn</span>
+        </a>
+        <a href="#library" data-route="library" class="drawer-link">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <rect x="3" y="4" width="7" height="7" rx="1.5" />
+            <rect x="14" y="4" width="7" height="7" rx="1.5" />
+            <rect x="3" y="14" width="7" height="7" rx="1.5" />
+            <rect x="14" y="14" width="7" height="7" rx="1.5" />
+          </svg>
+          <span>Sample Library</span>
+        </a>
+        <a href="#analysis" data-route="analysis" class="drawer-link">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M4 20h16" />
+            <path d="M7 16V9" />
+            <path d="M12 16V5" />
+            <path d="M17 16v-4" />
+          </svg>
+          <span>New Analysis</span>
+        </a>
+      </nav>
+
+      <div class="drawer-section">
+        <p class="drawer-section-title">Appearance</p>
+        <button
+          id="drawer-theme-toggle"
+          class="drawer-theme-btn"
+          type="button"
+          aria-pressed="false"
+        >
+          <span id="drawer-theme-label">Dark theme</span>
+          <span class="drawer-switch-track" aria-hidden="true">
+            <span class="drawer-switch-thumb"></span>
+          </span>
+        </button>
+
+        <div id="drawer-accent-swatches" class="drawer-accent-swatches" role="radiogroup" aria-label="Accent color"></div>
+        <p class="drawer-accent-meta">
+          Accent: <strong id="drawer-accent-name">Blue</strong>
+        </p>
+      </div>
+
+      <div class="drawer-footer">
+        <div id="drawer-install-slot" class="drawer-install-slot"></div>
+        <div class="drawer-footer-row">
+          <a
+            class="drawer-github-link"
+            href="https://github.com/vikasdev07123/alignment-visualizer"
+            target="_blank"
+            rel="noopener"
+          >
+            GitHub
+          </a>
+          <span id="drawer-version" class="drawer-version">v1.0.0</span>
+        </div>
+      </div>
+    </aside>
 
     <main id="main-content" tabindex="-1">
       <section id="page-home" data-page="home">

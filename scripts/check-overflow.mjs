@@ -198,6 +198,16 @@ try {
       const rCmp = await auditViewport(page, 'Compare Global vs local', width, theme);
       if (rCmp.hasOverflow) failures += 1;
 
+      if (width === 360 || width === 390) {
+        await page.goto(`${BASE_URL}/#home`, { waitUntil: 'networkidle' });
+        await page.click('#menu-toggle');
+        await page.waitForTimeout(280);
+        const rDrawer = await auditViewport(page, 'Mobile drawer open', width, theme);
+        if (rDrawer.hasOverflow) failures += 1;
+        await page.click('#drawer-close');
+        await page.waitForTimeout(150);
+      }
+
       await context.close();
     }
   }
@@ -227,10 +237,12 @@ try {
 
       if (width === 360) {
         await page.goto(`${BASE_URL}/#home`, { waitUntil: 'networkidle' });
-        await page.click('#accent-toggle');
-        await page.waitForTimeout(150);
-        const rPop = await auditViewport(page, `Accent popover (${accent})`, width, theme);
+        await page.click('#menu-toggle');
+        await page.waitForTimeout(280);
+        const rPop = await auditViewport(page, `Drawer open (${accent})`, width, theme);
         if (rPop.hasOverflow) failures += 1;
+        await page.click('#drawer-close');
+        await page.waitForTimeout(150);
       }
 
       await context.close();
