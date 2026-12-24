@@ -201,6 +201,41 @@ try {
       await context.close();
     }
   }
+
+  // Accent spot checks: amber in dark mode, violet in light mode at 360px and 1024px
+  const accentRuns = [
+    { theme: 'dark', accent: 'amber' },
+    { theme: 'light', accent: 'violet' },
+  ];
+  for (const { theme, accent } of accentRuns) {
+    for (const width of [360, 1024]) {
+      const context = await browser.newContext({ viewport: { width, height: 800 } });
+      const page = await context.newPage();
+      await page.addInitScript(
+        ({ t, a }) => {
+          localStorage.setItem('theme', t);
+          localStorage.setItem('av.accent', a);
+        },
+        { t: theme, a: accent }
+      );
+
+      for (const route of ['#home', '#learn', '#analysis']) {
+        await page.goto(`${BASE_URL}/${route}`, { waitUntil: 'networkidle' });
+        const r = await auditViewport(page, `${route.slice(1)} (${accent})`, width, theme);
+        if (r.hasOverflow) failures += 1;
+      }
+
+      if (width === 360) {
+        await page.goto(`${BASE_URL}/#home`, { waitUntil: 'networkidle' });
+        await page.click('#accent-toggle');
+        await page.waitForTimeout(150);
+        const rPop = await auditViewport(page, `Accent popover (${accent})`, width, theme);
+        if (rPop.hasOverflow) failures += 1;
+      }
+
+      await context.close();
+    }
+  }
 } finally {
   await browser.close();
 }

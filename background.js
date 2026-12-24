@@ -326,6 +326,7 @@ export function initBackground() {
 
   window.addEventListener('resize', resizeCanvas);
   window.addEventListener('themechange', handleThemeChange);
+  window.addEventListener('accentchange', handleThemeChange);
   document.addEventListener('visibilitychange', handleVisibilityChange);
   reducedMotionQuery.addEventListener('change', handleReducedMotionChange);
 

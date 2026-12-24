@@ -33,6 +33,7 @@ import {
 } from './export.js';
 import { attachMatrixScaler } from './matrix-scale.js';
 import { initLearnWidgets } from './learn-ui.js';
+import { ACCENTS, ACCENT_IDS, DEFAULT_ACCENT_ID, getAccentById } from './accents.js';
 
 const VALID_BASES = new Set(['A', 'T', 'G', 'C', 'U']);
 const SCRAMBLE_CHARS = ['A', 'T', 'G', 'C'];
@@ -2676,6 +2677,187 @@ function applyTheme(theme) {
   }
 
   window.dispatchEvent(new CustomEvent('themechange', { detail: { theme } }));
+  syncAccentSwatches();
+}
+
+function getCurrentAccent() {
+  const attr = document.documentElement.getAttribute('data-accent');
+  return ACCENT_IDS.includes(attr) ? attr : DEFAULT_ACCENT_ID;
+}
+
+function syncAccentSwatches() {
+  const current = getCurrentAccent();
+  const theme = getCurrentTheme();
+  const accentObj = getAccentById(current);
+
+  const nameEl = document.getElementById('accent-current-name');
+  if (nameEl) nameEl.textContent = accentObj.name;
+
+  const resetBtn = document.getElementById('accent-reset-btn');
+  if (resetBtn) resetBtn.hidden = current === DEFAULT_ACCENT_ID;
+
+  const container = document.getElementById('accent-swatches');
+  if (!container) return;
+
+  container.querySelectorAll('.accent-swatch').forEach((btn) => {
+    const a = getAccentById(btn.dataset.accent);
+    const colors = a[theme];
+    const isSelected = a.id === current;
+
+    btn.setAttribute('aria-checked', String(isSelected));
+    btn.setAttribute('tabindex', isSelected ? '0' : '-1');
+    btn.style.setProperty('--swatch-color', colors.primary);
+    btn.style.setProperty('--swatch-on', colors.onPrimary);
+
+    const dot = btn.querySelector('.accent-swatch-dot');
+    if (dot) {
+      dot.innerHTML = isSelected
+        ? '<svg class="accent-swatch-check" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" pathLength="1" /></svg>'
+        : '';
+    }
+  });
+}
+
+function applyAccent(id) {
+  const next = ACCENT_IDS.includes(id) ? id : DEFAULT_ACCENT_ID;
+  document.documentElement.setAttribute('data-accent', next);
+  try {
+    localStorage.setItem('av.accent', next);
+  } catch {
+    // Ignore storage errors.
+  }
+  syncAccentSwatches();
+  window.dispatchEvent(new CustomEvent('accentchange', { detail: { accent: next } }));
+}
+
+function switchAccent(id, originEl = null) {
+  const next = ACCENT_IDS.includes(id) ? id : DEFAULT_ACCENT_ID;
+  if (next === getCurrentAccent()) return;
+
+  const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const source = originEl || document.getElementById('accent-toggle');
+
+  if (!document.startViewTransition || reducedMotion || !source) {
+    applyAccent(next);
+    return;
+  }
+
+  const rect = source.getBoundingClientRect();
+  const x = rect.left + rect.width / 2;
+  const y = rect.top + rect.height / 2;
+  const maxRadius = Math.hypot(
+    Math.max(x, window.innerWidth - x),
+    Math.max(y, window.innerHeight - y)
+  );
+
+  const transition = document.startViewTransition(() => {
+    applyAccent(next);
+  });
+
+  transition.ready.then(() => {
+    document.documentElement.animate(
+      {
+        clipPath: [
+          `circle(0px at ${x}px ${y}px)`,
+          `circle(${maxRadius}px at ${x}px ${y}px)`,
+        ],
+      },
+      {
+        duration: 450,
+        easing: 'cubic-bezier(0.4, 0, 0.2, 1)',
+        pseudoElement: '::view-transition-new(root)',
+      }
+    );
+  });
+}
+
+function initAccentPicker() {
+  const toggleBtn = document.getElementById('accent-toggle');
+  const popover = document.getElementById('accent-popover');
+  const swatches = document.getElementById('accent-swatches');
+  const resetBtn = document.getElementById('accent-reset-btn');
+  if (!toggleBtn || !popover || !swatches) return;
+
+  swatches.innerHTML = '';
+  for (const accent of ACCENTS) {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'accent-swatch';
+    btn.setAttribute('role', 'radio');
+    btn.setAttribute('aria-label', accent.name);
+    btn.dataset.accent = accent.id;
+
+    const dot = document.createElement('span');
+    dot.className = 'accent-swatch-dot';
+    btn.appendChild(dot);
+
+    btn.addEventListener('click', () => {
+      switchAccent(accent.id, btn);
+    });
+    swatches.appendChild(btn);
+  }
+
+  const buttons = () => [...swatches.querySelectorAll('.accent-swatch')];
+
+  swatches.addEventListener('keydown', (event) => {
+    const list = buttons();
+    const idx = list.indexOf(document.activeElement);
+    if (idx === -1) return;
+
+    let nextIdx = -1;
+    if (event.key === 'ArrowRight' || event.key === 'ArrowDown') {
+      nextIdx = (idx + 1) % list.length;
+    } else if (event.key === 'ArrowLeft' || event.key === 'ArrowUp') {
+      nextIdx = (idx - 1 + list.length) % list.length;
+    } else if (event.key === 'Enter' || event.key === ' ') {
+      event.preventDefault();
+      switchAccent(list[idx].dataset.accent, list[idx]);
+      return;
+    }
+
+    if (nextIdx >= 0) {
+      event.preventDefault();
+      list[nextIdx].focus();
+      switchAccent(list[nextIdx].dataset.accent, list[nextIdx]);
+    }
+  });
+
+  const setOpen = (open, returnFocus = false) => {
+    popover.hidden = !open;
+    toggleBtn.setAttribute('aria-expanded', String(open));
+    if (open) {
+      syncAccentSwatches();
+      const active = swatches.querySelector('.accent-swatch[aria-checked="true"]') || buttons()[0];
+      if (active) active.focus();
+    } else if (returnFocus) {
+      toggleBtn.focus();
+    }
+  };
+
+  toggleBtn.addEventListener('click', () => {
+    setOpen(popover.hidden);
+  });
+
+  if (resetBtn) {
+    resetBtn.addEventListener('click', () => {
+      switchAccent(DEFAULT_ACCENT_ID, resetBtn);
+    });
+  }
+
+  document.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape' && !popover.hidden) {
+      event.preventDefault();
+      setOpen(false, true);
+    }
+  });
+
+  document.addEventListener('click', (event) => {
+    if (!popover.hidden && !popover.contains(event.target) && !toggleBtn.contains(event.target)) {
+      setOpen(false);
+    }
+  });
+
+  syncAccentSwatches();
 }
 
 function handleThemeToggle() {
@@ -3323,6 +3505,7 @@ function initApp() {
   if (themeToggle) {
     themeToggle.addEventListener('click', handleThemeToggle);
   }
+  initAccentPicker();
 
   initHeroPreview();
   initBackground();

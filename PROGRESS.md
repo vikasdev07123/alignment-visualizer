@@ -184,6 +184,14 @@ Entries are listed oldest first from `git log --oneline --reverse`:
     - Created pure `learn.js` (`scoreManual`, `gapPlacementScores`, `scoringExperiment`, `GLOSSARY`, `buildQuiz`), `learn-ui.js` (`initLearnWidgets` for all 6 sections: **Align by hand**, compact embedded **GAT vs GT** step player, **Scoring experiment**, **BLOSUM62 substitution explorer**, 10-term **Glossary**, and 5-question computed **Quick quiz**), and `tests/learn.test.js` (`54/54` passing). Added `#learn` to `scripts/check-overflow.mjs`.
     - How to check it: Open **Learn**, move the gap slider on `GATTACA` vs `GATACA` to reach score `4`, play the `GAT` vs `GT` step demo, drag the **Gap** slider in Section 3 to watch gaps appear/disappear, test `I to L` / `I to D` / `W to W` in Section 4, read the glossary, and complete the 5-question quiz.
 
+45. **`e1331ec` — Phase 20: fix learn page navigation and borders**
+    - Wrapped the Learn pill links inside `.learn-pill-scroller` inside the rounded bordered `.learn-pill-nav` (`overflow: hidden`) to eliminate the clipped border and native horizontal scrollbar, tightened pill sizing at `>= 1080px` so all 6 fit on one row, added dynamic scroll fade masks (`fade-left`/`fade-right`) and smooth active/focus scrolling into view, hid native scrollbars on other small horizontal scrollers (`.nav-links`, `.hand-board`, reduced-motion `.carousel-track`), and enlarged the `YOUR SCORE` number in **Align by hand** to `2rem` bold `tabular-nums`.
+    - How to check it: Open **Learn** on desktop (`>= 1080px`) to confirm all 6 pills sit in one row with no scrollbar or clipped border; narrow to `360px` and scroll the pills to verify soft fade edges and no visible native scrollbar.
+
+46. **Phase 20: seven accent colors**
+    - Added `accents.js` (**Blue**, **Violet**, **Teal**, **Emerald**, **Amber**, **Rose**, **Graphite**), `color-utils.js` (`contrastRatio` WCAG 2.1 formula), and `tests/accents.test.js` (verifying 7 unique valid accents and `>= 4.5:1` contrast in both themes). Defined `:root[data-accent]` and `:root[data-theme="dark"][data-accent]` CSS tokens with `color-mix()` derived values, set `accent-color: var(--primary)`, extended the pre-paint `<head>` script for `av.accent`, added the keyboard-accessible palette popover with 7 round `44px` swatches + checkmark draw + **Reset to Blue** + View Transitions circular wipe (`450ms`), wired `accentchange` in `background.js`, and extended `scripts/check-overflow.mjs` with `amber` dark / `violet` light / open popover checks.
+    - How to check it: Click the colored-dots palette icon in the top nav, pick any accent in light or dark mode (circular wipe from the clicked swatch), confirm buttons, nav underline, sliders, traceback path, and ambient orbs update while DNA/RNA/protein colors stay unchanged, then refresh to verify persistence.
+
 ## Files
 
 - `index.html` — Page structure and semantic markup: pre-paint theme script, background canvas, sticky nav with theme toggle, Home hero with live preview card and 4 tiles, New Analysis tool with example chips, sequence textareas with preview divs and legend, scoring inputs, algorithm dropdown, **Align** button, and `#result-area`.
@@ -207,6 +215,9 @@ Entries are listed oldest first from `git log --oneline --reverse`:
 - `learn.js` — Pure logic for the Learn page (`scoreManual`, `gapPlacementScores`, `scoringExperiment`, `GLOSSARY`, `buildQuiz`).
 - `learn-ui.js` — DOM widgets for the 6 interactive Learn page sections (`initLearnWidgets`).
 - `tests/learn.test.js` — Unit tests for `learn.js`.
+- `accents.js` — Shared definitions for the 7 theme accent colors (`Blue`, `Violet`, `Teal`, `Emerald`, `Amber`, `Rose`, `Graphite`).
+- `color-utils.js` — WCAG 2.1 relative luminance and `contrastRatio(hexA, hexB)` helper.
+- `tests/accents.test.js` — Unit tests validating accent data and WCAG AA contrast ratios in light and dark themes.
 - `background.js` — Ambient canvas animation module: exports `initBackground()`, `updateBackground(seq1, seq2)`, and `pulseBackground(bases)` using CSS variable colors, `requestAnimationFrame`, `devicePixelRatio` cap, `document.hidden` pause, and reduced-motion support.
 - `package.json` / `package-lock.json` — Vite project configuration and locked dev dependency (`vite`).
 - `.gitignore` — Excludes `node_modules`, `dist`, logs, and editor files from Git.
