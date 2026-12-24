@@ -243,6 +243,15 @@
 
         <section aria-labelledby="sequences-heading">
           <h2 id="sequences-heading">Sequences</h2>
+          <div class="type-selector-row">
+            <div id="seq-type-group" class="segmented-control" role="radiogroup" aria-label="Sequence type">
+              <button type="button" role="radio" aria-checked="true" data-type="auto" class="seg-btn is-active">Auto</button>
+              <button type="button" role="radio" aria-checked="false" data-type="DNA" class="seg-btn" tabindex="-1">DNA</button>
+              <button type="button" role="radio" aria-checked="false" data-type="RNA" class="seg-btn" tabindex="-1">RNA</button>
+              <button type="button" role="radio" aria-checked="false" data-type="protein" class="seg-btn" tabindex="-1">Protein</button>
+            </div>
+            <span id="detected-type-badge" class="badge badge-soon">Detected: —</span>
+          </div>
           <div id="example-chips" class="example-chips" role="group" aria-label="Load example sequences">
             <span class="chips-label">Examples:</span>
           </div>

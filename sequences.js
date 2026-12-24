@@ -6,6 +6,7 @@ const NUCLEOTIDE_CHARS = new Set(['A', 'C', 'G', 'T', 'U']);
 const PROTEIN_CHARS = new Set([
   'A', 'C', 'D', 'E', 'F', 'G', 'H', 'I', 'K', 'L',
   'M', 'N', 'P', 'Q', 'R', 'S', 'T', 'V', 'W', 'Y',
+  'X',
 ]);
 
 export function parseFasta(text) {
@@ -118,7 +119,17 @@ function getInvalidNucleotideChars(seq) {
   return seen;
 }
 
-export function validateForAlignment(rawSeq1, rawSeq2) {
+function getInvalidProteinChars(seq) {
+  const seen = [];
+  for (const ch of seq) {
+    if (!PROTEIN_CHARS.has(ch) && !seen.includes(ch)) {
+      seen.push(ch);
+    }
+  }
+  return seen;
+}
+
+export function validateForAlignment(rawSeq1, rawSeq2, typeOption = 'auto') {
   const seq1 = String(rawSeq1 ?? '').replace(/\s+/g, '').toUpperCase();
   const seq2 = String(rawSeq2 ?? '').replace(/\s+/g, '').toUpperCase();
   const errors = [];
@@ -127,18 +138,70 @@ export function validateForAlignment(rawSeq1, rawSeq2) {
 
   if (!seq1 || !seq2) {
     errors.push('Please enter both Sequence 1 and Sequence 2 before aligning.');
-    return { ok: false, errors, warnings, canConvert };
+    return { ok: false, errors, warnings, canConvert, resolvedType: null };
   }
 
-  const checkOne = (label, seq) => {
-    const type = detectType(seq);
-    if (seq.length > MAX_LENGTH) {
-      errors.push(`${label} is too long (${seq.length} letters). Maximum is ${MAX_LENGTH}.`);
-    }
+  if (seq1.length > MAX_LENGTH) {
+    errors.push(`Sequence 1 is too long (${seq1.length} letters). Maximum is ${MAX_LENGTH}.`);
+  }
+  if (seq2.length > MAX_LENGTH) {
+    errors.push(`Sequence 2 is too long (${seq2.length} letters). Maximum is ${MAX_LENGTH}.`);
+  }
+
+  if (typeOption === 'protein') {
+    const checkProtein = (label, seq) => {
+      const bad = getInvalidProteinChars(seq);
+      if (bad.length > 0) {
+        errors.push(
+          `${label} contains invalid protein characters: ${bad.join(', ')}. B, Z, J, O and U are not supported.`
+        );
+      }
+    };
+    checkProtein('Sequence 1', seq1);
+    checkProtein('Sequence 2', seq2);
+    return {
+      ok: errors.length === 0,
+      errors,
+      warnings,
+      canConvert: false,
+      resolvedType: 'protein',
+    };
+  }
+
+  if (typeOption === 'DNA' || typeOption === 'RNA') {
+    const allowed = typeOption === 'DNA' ? DNA_REGEX : RNA_REGEX;
+    const checkNuc = (label, seq) => {
+      if (!allowed.test(seq)) {
+        const bad = getInvalidNucleotideChars(seq);
+        if (typeOption === 'DNA' && seq.includes('U') && bad.length === 0) {
+          errors.push(`${label} contains U, which is RNA. Switch type to RNA or convert to DNA.`);
+        } else if (typeOption === 'RNA' && seq.includes('T') && bad.length === 0) {
+          errors.push(`${label} contains T, which is DNA. Switch type to DNA or convert to RNA.`);
+        } else {
+          errors.push(
+            `${label} contains invalid ${typeOption} characters: ${(bad.length ? bad : ['?']).join(', ')}.`
+          );
+        }
+      }
+    };
+    checkNuc('Sequence 1', seq1);
+    checkNuc('Sequence 2', seq2);
+    return {
+      ok: errors.length === 0,
+      errors,
+      warnings,
+      canConvert: false,
+      resolvedType: typeOption,
+    };
+  }
+
+  // Auto mode
+  const type1 = detectType(seq1);
+  const type2 = detectType(seq2);
+
+  const checkAuto = (label, seq, type) => {
     if (type === 'mixed') {
       errors.push(`${label} contains both T and U. Use either DNA (T) or RNA (U).`);
-    } else if (type === 'protein') {
-      errors.push('Protein sequences are not supported yet');
     } else if (type === 'invalid') {
       const bad = getInvalidNucleotideChars(seq);
       errors.push(
@@ -147,11 +210,26 @@ export function validateForAlignment(rawSeq1, rawSeq2) {
           : `${label} is invalid.`
       );
     }
-    return type;
   };
 
-  const type1 = checkOne('Sequence 1', seq1);
-  const type2 = checkOne('Sequence 2', seq2);
+  checkAuto('Sequence 1', seq1, type1);
+  checkAuto('Sequence 2', seq2, type2);
+
+  const isNuc1 = type1 === 'DNA' || type1 === 'RNA';
+  const isNuc2 = type2 === 'DNA' || type2 === 'RNA';
+  if ((isNuc1 && type2 === 'protein') || (type1 === 'protein' && isNuc2)) {
+    const nucType = isNuc1 ? type1 : type2;
+    errors.push(
+      `The sequences look like different types (${nucType} and protein). Choose a type above to continue.`
+    );
+  }
+
+  let resolvedType = 'DNA';
+  if (type1 === 'protein' && type2 === 'protein') {
+    resolvedType = 'protein';
+  } else if (type1 === 'RNA' && type2 === 'RNA') {
+    resolvedType = 'RNA';
+  }
 
   if (
     errors.length === 0 &&
@@ -166,5 +244,6 @@ export function validateForAlignment(rawSeq1, rawSeq2) {
     errors,
     warnings,
     canConvert,
+    resolvedType,
   };
 }

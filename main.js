@@ -35,6 +35,84 @@ const previousPreviewLengths = new Map();
 let decodeTimers = [];
 let playerState = null;
 const sequenceRecords = { 1: null, 2: null };
+let selectedTypeOption = 'auto';
+let gapEditedByUser = false;
+
+function getDetectedKind(seq1, seq2) {
+  const t1 = seq1 ? detectType(seq1) : null;
+  const t2 = seq2 ? detectType(seq2) : null;
+  if (!t1 && !t2) return null;
+  if (t1 === 'protein' || t2 === 'protein') {
+    if ((t1 === 'DNA' || t1 === 'RNA') && t2 === 'protein') return 'DNA / protein';
+    if (t1 === 'protein' && (t2 === 'DNA' || t2 === 'RNA')) return 'protein / ' + t2;
+    return 'protein';
+  }
+  if (t1 === 'mixed' || t2 === 'mixed') return 'mixed';
+  if (t1 === 'invalid' || t2 === 'invalid') return 'invalid';
+  if (t1 === 'RNA' && t2 === 'RNA') return 'RNA';
+  if ((t1 === 'DNA' && t2 === 'RNA') || (t1 === 'RNA' && t2 === 'DNA')) return 'DNA / RNA';
+  if (t1 === 'RNA' && !t2) return 'RNA';
+  if (t2 === 'RNA' && !t1) return 'RNA';
+  return 'DNA';
+}
+
+function getEffectiveKind(seq1, seq2) {
+  if (selectedTypeOption === 'protein' || selectedTypeOption === 'DNA' || selectedTypeOption === 'RNA') {
+    return selectedTypeOption;
+  }
+  const detected = getDetectedKind(seq1, seq2);
+  if (detected === 'protein') return 'protein';
+  if (detected === 'RNA') return 'RNA';
+  return 'DNA';
+}
+
+function updateDetectedBadge(seq1, seq2) {
+  const badge = document.getElementById('detected-type-badge');
+  if (!badge) return;
+  if (selectedTypeOption !== 'auto') {
+    badge.hidden = true;
+    return;
+  }
+  badge.hidden = false;
+  const detected = getDetectedKind(seq1, seq2);
+  badge.textContent = detected ? `Detected: ${detected}` : 'Detected: —';
+}
+
+function setSequenceTypeOption(nextType, { focusButton = false } = {}) {
+  selectedTypeOption = nextType;
+  const buttons = document.querySelectorAll('#seq-type-group .seg-btn');
+  for (const btn of buttons) {
+    const active = btn.dataset.type === nextType;
+    btn.classList.toggle('is-active', active);
+    btn.setAttribute('aria-checked', String(active));
+    btn.setAttribute('tabindex', active ? '0' : '-1');
+    if (active && focusButton) {
+      btn.focus();
+    }
+  }
+  syncPreviewsAndBackground();
+}
+
+function initTypeSelector() {
+  const group = document.getElementById('seq-type-group');
+  if (!group) return;
+  const buttons = [...group.querySelectorAll('.seg-btn')];
+
+  buttons.forEach((btn, idx) => {
+    btn.addEventListener('click', () => {
+      setSequenceTypeOption(btn.dataset.type);
+    });
+    btn.addEventListener('keydown', (event) => {
+      if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
+      event.preventDefault();
+      const nextIdx =
+        event.key === 'ArrowRight'
+          ? (idx + 1) % buttons.length
+          : (idx - 1 + buttons.length) % buttons.length;
+      setSequenceTypeOption(buttons[nextIdx].dataset.type, { focusButton: true });
+    });
+  });
+}
 const MAX_FASTA_BYTES = 1024 * 1024;
 const LONG_MATRIX_THRESHOLD = 2500;
 const LONG_ALIGNMENT_THRESHOLD = 120;
@@ -2022,7 +2100,7 @@ function handleAlignClick() {
   playerState = null;
   clearDecodeTimers();
 
-  const validation = validateForAlignment(seq1, seq2);
+  const validation = validateForAlignment(seq1, seq2, selectedTypeOption);
   renderValidationWarnings(validation);
 
   if (!validation.ok) {
@@ -2218,6 +2296,7 @@ function syncPreviewsAndBackground() {
   const cleaned1 = seq1Input ? cleanSequence(seq1Input.value) : '';
   const cleaned2 = seq2Input ? cleanSequence(seq2Input.value) : '';
 
+  updateDetectedBadge(cleaned1, cleaned2);
   renderPreview('seq1', 'preview1');
   renderPreview('seq2', 'preview2');
   updateBackground(cleaned1, cleaned2);
@@ -2812,6 +2891,7 @@ function initApp() {
   initHeroPreview();
   initBackground();
   initHistorySection();
+  initTypeSelector();
   initFastaInputs();
   initSampleLibrary({
     onLoadSample: (sample) => loadSample(sample, { runAlignment: true }),

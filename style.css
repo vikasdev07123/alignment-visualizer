@@ -1215,6 +1215,59 @@ main {
   letter-spacing: -0.01em;
 }
 
+/* Sequence type segmented control */
+.type-selector-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+  margin-bottom: 1rem;
+}
+
+.segmented-control {
+  display: inline-flex;
+  padding: 3px;
+  border-radius: 10px;
+  background-color: var(--bg-subtle);
+  border: 1px solid var(--border-subtle);
+  gap: 2px;
+}
+
+.seg-btn {
+  padding: 0.36rem 0.85rem;
+  border: none;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--text-muted);
+  font-family: inherit;
+  font-size: 0.84rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 150ms ease, color 150ms ease;
+}
+
+.seg-btn:hover {
+  color: var(--heading);
+}
+
+.seg-btn.is-active {
+  background-color: var(--bg-card);
+  color: var(--primary-text);
+  box-shadow: var(--shadow-sm);
+}
+
+.seg-btn:focus-visible {
+  outline: 2px solid var(--primary-text);
+  outline-offset: 2px;
+}
+
+@media (max-width: 600px) {
+  .seg-btn {
+    min-height: 44px;
+    padding: 0.45rem 0.75rem;
+  }
+}
+
 .example-chips {
   display: flex;
   flex-wrap: wrap;

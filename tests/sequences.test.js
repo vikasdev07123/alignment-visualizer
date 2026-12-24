@@ -82,10 +82,30 @@ test('validateForAlignment: invalid letters', () => {
   assert.ok(res.errors.some((e) => e.includes('X') && e.includes('9')));
 });
 
-test('validateForAlignment: protein detected', () => {
-  const res = validateForAlignment('MKTVRQERLK', 'ACGT');
+test('validateForAlignment: protein is accepted in auto and protein modes', () => {
+  const resAuto = validateForAlignment('MKTVRQERLK', 'MKTVKQERLK', 'auto');
+  assert.equal(resAuto.ok, true);
+  assert.equal(resAuto.resolvedType, 'protein');
+
+  const resAcgtProtein = validateForAlignment('ACGT', 'ACGT', 'protein');
+  assert.equal(resAcgtProtein.ok, true);
+  assert.equal(resAcgtProtein.resolvedType, 'protein');
+});
+
+test('validateForAlignment: DNA vs protein in auto returns different-types error', () => {
+  const res = validateForAlignment('GATTACA', 'MKTVRQERLK', 'auto');
   assert.equal(res.ok, false);
-  assert.ok(res.errors.includes('Protein sequences are not supported yet'));
+  assert.ok(
+    res.errors.includes(
+      'The sequences look like different types (DNA and protein). Choose a type above to continue.'
+    )
+  );
+});
+
+test('validateForAlignment: invalid letters like B in protein mode are listed', () => {
+  const res = validateForAlignment('MKTVB', 'MKT', 'protein');
+  assert.equal(res.ok, false);
+  assert.ok(res.errors.some((e) => e.includes('B') && /B, Z, J, O and U/.test(e)));
 });
 
 test('validateForAlignment: too long sequence', () => {
