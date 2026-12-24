@@ -1,9 +1,13 @@
 import {
   needlemanWunsch,
   smithWaterman,
+  needlemanWunschWith,
+  smithWatermanWith,
   explainCell,
   compareAlignments,
 } from './alignment.js';
+import { BLOSUM62_ORDER, blosum62Score } from './blosum62.js';
+import { PROTEIN_LEGEND, getLetterClass } from './colors.js';
 import { initBackground, updateBackground, pulseBackground } from './background.js';
 import { initHeroPreview } from './preview.js';
 import { showToast } from './toast.js';
@@ -117,7 +121,14 @@ const MAX_FASTA_BYTES = 1024 * 1024;
 const LONG_MATRIX_THRESHOLD = 2500;
 const LONG_ALIGNMENT_THRESHOLD = 120;
 
-function renderBlockAlignment(alignedSeq1, alignedSeq2, startPos1 = 1, startPos2 = 1) {
+function renderBlockAlignment(
+  alignedSeq1,
+  alignedSeq2,
+  startPos1 = 1,
+  startPos2 = 1,
+  kind = 'DNA',
+  columnTypes = null
+) {
   const blocksWrap = document.createElement('div');
   blocksWrap.className = 'alignment-blocks';
   const BLOCK_SIZE = 60;
@@ -143,11 +154,7 @@ function renderBlockAlignment(alignedSeq1, alignedSeq2, startPos1 = 1, startPos2
         const span = document.createElement('span');
         span.className = 'block-char';
         span.textContent = ch;
-        if (ch === '-') {
-          span.classList.add('base-gap');
-        } else if (VALID_BASES.has(ch)) {
-          span.classList.add(`base-${ch}`);
-        }
+        span.classList.add(getLetterClass(ch, kind));
         line.appendChild(span);
       }
       return line;
@@ -164,7 +171,14 @@ function renderBlockAlignment(alignedSeq1, alignedSeq2, startPos1 = 1, startPos2
     matchChars.className = 'block-match';
     let mStr = '';
     for (let i = 0; i < slice1.length; i++) {
-      mStr += slice1[i] !== '-' && slice1[i] === slice2[i] ? '|' : ' ';
+      const idx = start + i;
+      if (slice1[i] !== '-' && slice1[i] === slice2[i]) {
+        mStr += '|';
+      } else if (columnTypes && columnTypes[idx] === 'similar') {
+        mStr += ':';
+      } else {
+        mStr += ' ';
+      }
     }
     matchChars.textContent = mStr;
     matchLine.appendChild(matchChars);
@@ -446,7 +460,122 @@ function formatSigned(n) {
   return n < 0 ? `(${n})` : String(n);
 }
 
-function renderCellExplanationContent(container, info) {
+const PROTEIN_ALPHABET = new Set([...BLOSUM62_ORDER, 'X']);
+let lastPanelKind = 'DNA';
+
+function renderBlosum62Table() {
+  const host = document.getElementById('blosum-matrix-host');
+  if (!host || host.dataset.rendered === 'true') return;
+
+  const table = document.createElement('table');
+  table.className = 'blosum-table';
+
+  const caption = document.createElement('caption');
+  caption.textContent = 'Higher scores mean the swap is seen more often than chance in related proteins.';
+  table.appendChild(caption);
+
+  const thead = document.createElement('thead');
+  const hrow = document.createElement('tr');
+  hrow.appendChild(document.createElement('th'));
+  for (const col of BLOSUM62_ORDER) {
+    const th = document.createElement('th');
+    th.scope = 'col';
+    th.textContent = col;
+    hrow.appendChild(th);
+  }
+  thead.appendChild(hrow);
+  table.appendChild(thead);
+
+  const tbody = document.createElement('tbody');
+  for (const r of BLOSUM62_ORDER) {
+    const tr = document.createElement('tr');
+    const rh = document.createElement('th');
+    rh.scope = 'row';
+    rh.textContent = r;
+    tr.appendChild(rh);
+
+    for (const c of BLOSUM62_ORDER) {
+      const td = document.createElement('td');
+      const score = blosum62Score(r, c);
+      td.textContent = String(score);
+      if (score > 0) {
+        td.className = 'blosum-pos';
+        td.style.setProperty('--heat', `${Math.min(48, 12 + score * 4)}%`);
+      } else {
+        td.className = 'blosum-neg';
+      }
+      tr.appendChild(td);
+    }
+    tbody.appendChild(tr);
+  }
+  table.appendChild(tbody);
+  host.appendChild(table);
+  host.dataset.rendered = 'true';
+}
+
+function renderLegendForKind(kind) {
+  const legend = document.getElementById('seq-legend');
+  if (!legend) return;
+
+  legend.innerHTML = '';
+  const label = document.createElement('span');
+  label.textContent = 'Legend:';
+  legend.appendChild(label);
+
+  if (kind === 'protein') {
+    for (const item of PROTEIN_LEGEND) {
+      const wrap = document.createElement('span');
+      wrap.className = 'legend-item';
+      const tile = document.createElement('span');
+      tile.className = `base base-mini aa-${item.group}`;
+      tile.textContent = item.sample;
+      const text = document.createElement('span');
+      text.textContent = item.label;
+      wrap.append(tile, text);
+      legend.appendChild(wrap);
+    }
+    return;
+  }
+
+  for (const base of ['A', 'T', 'G', 'C', 'U']) {
+    const tile = document.createElement('span');
+    tile.className = `base base-${base}`;
+    tile.textContent = base;
+    legend.appendChild(tile);
+  }
+}
+
+function syncScoringPanelForKind(kind) {
+  const isProtein = kind === 'protein';
+  const matchField = document.getElementById('match-field');
+  const mismatchField = document.getElementById('mismatch-field');
+  const blosumChip = document.getElementById('blosum-chip');
+  const gapHelper = document.getElementById('gap-helper');
+  const blosumDetails = document.getElementById('blosum-details');
+  const gapInput = document.getElementById('gap');
+
+  if (matchField) matchField.hidden = isProtein;
+  if (mismatchField) mismatchField.hidden = isProtein;
+  if (blosumChip) blosumChip.hidden = !isProtein;
+  if (gapHelper) gapHelper.hidden = !isProtein;
+  if (blosumDetails) {
+    blosumDetails.hidden = !isProtein;
+    if (isProtein) {
+      renderBlosum62Table();
+    }
+  }
+
+  if (kind !== lastPanelKind) {
+    if (gapInput && !gapEditedByUser) {
+      gapInput.value = isProtein ? '-4' : '-2';
+    }
+    lastPanelKind = kind;
+  }
+
+  renderLegendForKind(kind);
+}
+
+function renderCellExplanationContent(container, info, kind = 'DNA') {
   container.innerHTML = '';
 
   if (info.type === 'init') {
@@ -460,10 +589,21 @@ function renderCellExplanationContent(container, info) {
   const header = document.createElement('p');
   header.className = 'explain-line';
   header.append(`Cell (${info.row}, ${info.col}): `);
-  header.appendChild(createBaseTile(info.char1));
+  header.appendChild(createBaseTile(info.char1, kind));
   header.append(' vs ');
-  header.appendChild(createBaseTile(info.char2));
-  header.append(info.isMatch ? ', match.' : ', mismatch.');
+  header.appendChild(createBaseTile(info.char2, kind));
+  if (kind === 'protein') {
+    const s = info.substitutionScore;
+    const sStr = s > 0 ? `+${s}` : String(s);
+    const desc = info.identical
+      ? 'identical residue'
+      : info.similar
+        ? 'similar residues'
+        : 'different residues';
+    header.append(`. BLOSUM62 score ${sStr} (${desc}).`);
+  } else {
+    header.append(info.isMatch ? ', match.' : ', mismatch.');
+  }
   container.appendChild(header);
 
   const calc = document.createElement('p');
@@ -502,18 +642,29 @@ function renderExplanationForStep(state, step) {
   }
 
   if (step.type === 'cell') {
-    const info = explainCell(
-      state.result,
-      state.seq1,
-      state.seq2,
-      step.row,
-      step.col,
-      state.match,
-      state.mismatch,
-      state.gap,
-      state.mode
-    );
-    renderCellExplanationContent(el, info);
+    const info = state.scoreFn
+      ? explainCell(
+          state.result,
+          state.seq1,
+          state.seq2,
+          step.row,
+          step.col,
+          state.scoreFn,
+          state.gap,
+          state.mode
+        )
+      : explainCell(
+          state.result,
+          state.seq1,
+          state.seq2,
+          step.row,
+          step.col,
+          state.match,
+          state.mismatch,
+          state.gap,
+          state.mode
+        );
+    renderCellExplanationContent(el, info, state.kind);
     return;
   }
 
@@ -621,8 +772,14 @@ function renderStepState(index) {
       const classes = [];
       if (isVisible) {
         td.textContent = String(state.result.matrix[i][j]);
-        if (i >= 1 && j >= 1 && state.seq1[i - 1] === state.seq2[j - 1]) {
-          classes.push('cell-match');
+        if (i >= 1 && j >= 1) {
+          const c1 = state.seq1[i - 1];
+          const c2 = state.seq2[j - 1];
+          if (c1 === c2) {
+            classes.push('cell-match');
+          } else if (state.kind === 'protein' && state.scoreFn && state.scoreFn(c1, c2) > 0) {
+            classes.push('cell-similar');
+          }
         }
       } else {
         td.textContent = '\u00a0';
@@ -670,19 +827,30 @@ function renderStepState(index) {
   }
 
   if (state.inspectedCell) {
-    const info = explainCell(
-      state.result,
-      state.seq1,
-      state.seq2,
-      state.inspectedCell.row,
-      state.inspectedCell.col,
-      state.match,
-      state.mismatch,
-      state.gap,
-      state.mode
-    );
+    const info = state.scoreFn
+      ? explainCell(
+          state.result,
+          state.seq1,
+          state.seq2,
+          state.inspectedCell.row,
+          state.inspectedCell.col,
+          state.scoreFn,
+          state.gap,
+          state.mode
+        )
+      : explainCell(
+          state.result,
+          state.seq1,
+          state.seq2,
+          state.inspectedCell.row,
+          state.inspectedCell.col,
+          state.match,
+          state.mismatch,
+          state.gap,
+          state.mode
+        );
     state.explainEl.setAttribute('aria-live', state.playing ? 'off' : 'polite');
-    renderCellExplanationContent(state.explainEl, info);
+    renderCellExplanationContent(state.explainEl, info, state.kind);
   } else {
     renderExplanationForStep(state, step);
   }
@@ -692,7 +860,11 @@ function renderStepState(index) {
     if (!state.lastRenderedDone) {
       state.lastRenderedDone = true;
 
-      const stats = computeAlignmentStats(state.result.alignedSeq1, state.result.alignedSeq2);
+      const stats = computeAlignmentStats(
+        state.result.alignedSeq1,
+        state.result.alignedSeq2,
+        state.result.columnTypes
+      );
       if (!state.hasSavedHistory) {
         state.hasSavedHistory = true;
         addEntry(window.localStorage, {
@@ -705,10 +877,16 @@ function renderStepState(index) {
           score: state.result.score,
           identity: stats.identity,
           length: stats.length,
+          kind: state.kind,
+          matrix: state.kind === 'protein' ? 'BLOSUM62' : null,
         });
         renderHistoryList();
       }
-      const { grid: statsGrid, scoreValueEl } = renderStatCards(state.result.score, stats);
+      const { grid: statsGrid, scoreValueEl } = renderStatCards(
+        state.result.score,
+        stats,
+        state.kind === 'protein'
+      );
       state.statsHost.innerHTML = '';
       state.statsHost.appendChild(statsGrid);
       if (scoreValueEl) {
@@ -758,9 +936,13 @@ function renderStepState(index) {
           match: state.match,
           mismatch: state.mismatch,
           gap: state.gap,
+          kind: state.kind,
+          substitutionMatrix: state.kind === 'protein' ? 'BLOSUM62' : null,
           result: state.result,
         },
-        false
+        false,
+        state.kind,
+        state.result.columnTypes
       );
     }
   } else if (state.lastRenderedDone) {
@@ -810,19 +992,30 @@ function updateInspectionView(state) {
   }
 
   if (state.inspectedCell) {
-    const info = explainCell(
-      state.result,
-      state.seq1,
-      state.seq2,
-      state.inspectedCell.row,
-      state.inspectedCell.col,
-      state.match,
-      state.mismatch,
-      state.gap,
-      state.mode
-    );
+    const info = state.scoreFn
+      ? explainCell(
+          state.result,
+          state.seq1,
+          state.seq2,
+          state.inspectedCell.row,
+          state.inspectedCell.col,
+          state.scoreFn,
+          state.gap,
+          state.mode
+        )
+      : explainCell(
+          state.result,
+          state.seq1,
+          state.seq2,
+          state.inspectedCell.row,
+          state.inspectedCell.col,
+          state.match,
+          state.mismatch,
+          state.gap,
+          state.mode
+        );
     state.explainEl.setAttribute('aria-live', state.playing ? 'off' : 'polite');
-    renderCellExplanationContent(state.explainEl, info);
+    renderCellExplanationContent(state.explainEl, info, state.kind);
   } else {
     renderExplanationForStep(state, step);
   }
@@ -1175,7 +1368,7 @@ function cleanSequence(text) {
   return text.replace(/\s+/g, '').toUpperCase();
 }
 
-function renderPreview(textareaId, previewId) {
+function renderPreview(textareaId, previewId, kind = 'DNA') {
   const textarea = document.getElementById(textareaId);
   const preview = document.getElementById(previewId);
 
@@ -1188,6 +1381,7 @@ function renderPreview(textareaId, previewId) {
   preview.innerHTML = '';
 
   const invalidChars = [];
+  const allowed = kind === 'protein' ? PROTEIN_ALPHABET : VALID_BASES;
 
   for (let i = 0; i < cleaned.length; i++) {
     const char = cleaned[i];
@@ -1195,8 +1389,8 @@ function renderPreview(textareaId, previewId) {
     tile.classList.add('base');
     tile.textContent = char;
 
-    if (VALID_BASES.has(char)) {
-      tile.classList.add(`base-${char}`);
+    if (allowed.has(char)) {
+      tile.classList.add(getLetterClass(char, kind));
     } else {
       tile.classList.add('base-invalid');
       if (!invalidChars.includes(char)) {
@@ -1230,19 +1424,11 @@ function renderPreview(textareaId, previewId) {
   }
 }
 
-function createBaseTile(char) {
+function createBaseTile(char, kind = 'DNA') {
   const tile = document.createElement('span');
   tile.classList.add('base');
   tile.textContent = char;
-
-  if (char === '-') {
-    tile.classList.add('base-gap');
-  } else if (VALID_BASES.has(char)) {
-    tile.classList.add(`base-${char}`);
-  } else {
-    tile.classList.add('base-invalid');
-  }
-
+  tile.classList.add(getLetterClass(char, kind));
   return tile;
 }
 
@@ -1292,8 +1478,9 @@ async function copyAlignmentText(alignedSeq1, alignedSeq2) {
   }
 }
 
-function computeAlignmentStats(alignedSeq1, alignedSeq2) {
+function computeAlignmentStats(alignedSeq1, alignedSeq2, columnTypes = null) {
   let matches = 0;
+  let similar = 0;
   let mismatches = 0;
   let gaps = 0;
   const length = alignedSeq1.length;
@@ -1306,28 +1493,42 @@ function computeAlignmentStats(alignedSeq1, alignedSeq2) {
       gaps += 1;
     } else if (c1 === c2) {
       matches += 1;
+    } else if (columnTypes && columnTypes[i] === 'similar') {
+      similar += 1;
     } else {
       mismatches += 1;
     }
   }
 
   const identity = length > 0 ? ((matches / length) * 100).toFixed(1) : '0.0';
-  return { matches, mismatches, gaps, length, identity };
+  const similarity = length > 0 ? (((matches + similar) / length) * 100).toFixed(1) : '0.0';
+  return { matches, similar, mismatches, gaps, length, identity, similarity };
 }
 
-function renderStatCards(score, stats) {
+function renderStatCards(score, stats, isProtein = false) {
   const grid = document.createElement('div');
   grid.className = 'stats-grid';
   grid.setAttribute('aria-label', 'Alignment summary statistics');
 
-  const items = [
-    { label: 'Score', value: score, isOdometer: true },
-    { label: 'Identity', value: `${stats.identity}%` },
-    { label: 'Length', value: String(stats.length) },
-    { label: 'Matches', value: String(stats.matches) },
-    { label: 'Mismatches', value: String(stats.mismatches) },
-    { label: 'Gaps', value: String(stats.gaps) },
-  ];
+  const items = isProtein
+    ? [
+        { label: 'Score', value: score, isOdometer: true },
+        { label: 'Identity', value: `${stats.identity}%` },
+        { label: 'Similarity', value: `${stats.similarity}%` },
+        { label: 'Length', value: String(stats.length) },
+        { label: 'Identical', value: String(stats.matches) },
+        { label: 'Similar', value: String(stats.similar) },
+        { label: 'Mismatches', value: String(stats.mismatches) },
+        { label: 'Gaps', value: String(stats.gaps) },
+      ]
+    : [
+        { label: 'Score', value: score, isOdometer: true },
+        { label: 'Identity', value: `${stats.identity}%` },
+        { label: 'Length', value: String(stats.length) },
+        { label: 'Matches', value: String(stats.matches) },
+        { label: 'Mismatches', value: String(stats.mismatches) },
+        { label: 'Gaps', value: String(stats.gaps) },
+      ];
 
   let scoreValueEl = null;
 
@@ -1463,7 +1664,9 @@ function renderAlignment(
   positionsText = '',
   targetContainer = null,
   exportData = null,
-  matrixHidden = false
+  matrixHidden = false,
+  kind = 'DNA',
+  columnTypes = null
 ) {
   const resultArea = targetContainer || document.getElementById('result-area');
   if (!resultArea) {
@@ -1506,7 +1709,7 @@ function renderAlignment(
       else if (c1 === c2) matches += 1;
       else mismatches += 1;
     }
-    wrapper.appendChild(renderBlockAlignment(alignedSeq1, alignedSeq2, 1, 1));
+    wrapper.appendChild(renderBlockAlignment(alignedSeq1, alignedSeq2, 1, 1, kind, columnTypes));
   } else {
     const row1 = document.createElement('div');
     row1.className = 'alignment-row';
@@ -1522,11 +1725,14 @@ function renderAlignment(
       const c2 = alignedSeq2[i];
 
       let isMatch = false;
+      let isSimilar = false;
       if (c1 === '-' || c2 === '-') {
         gaps += 1;
       } else if (c1 === c2) {
         matches += 1;
         isMatch = true;
+      } else if (columnTypes && columnTypes[i] === 'similar') {
+        isSimilar = true;
       } else {
         mismatches += 1;
       }
@@ -1537,9 +1743,18 @@ function renderAlignment(
       marker.className = 'match-marker';
 
       if (reducedMotion) {
-        applyBaseStyle(tile1, c1);
-        applyBaseStyle(tile2, c2);
-        marker.textContent = isMatch ? '|' : ' ';
+        tile1.className = `base ${getLetterClass(c1, kind)}`;
+        tile1.textContent = c1;
+        tile2.className = `base ${getLetterClass(c2, kind)}`;
+        tile2.textContent = c2;
+        if (isMatch) {
+          marker.textContent = '|';
+        } else if (isSimilar) {
+          marker.textContent = ':';
+          marker.classList.add('match-marker-similar');
+        } else {
+          marker.textContent = ' ';
+        }
       } else {
         tile1.className = 'base decode-pending';
         tile1.textContent = randomBaseChar();
@@ -1552,7 +1767,7 @@ function renderAlignment(
       row2.appendChild(tile2);
       matchRow.appendChild(marker);
 
-      columns.push({ c1, c2, isMatch, tile1, tile2, marker, locked: reducedMotion });
+      columns.push({ c1, c2, isMatch, isSimilar, tile1, tile2, marker, locked: reducedMotion });
     }
 
     wrapper.appendChild(row1);
@@ -1619,9 +1834,18 @@ function renderAlignment(
           return;
         }
         col.locked = true;
-        applyBaseStyle(col.tile1, col.c1);
-        applyBaseStyle(col.tile2, col.c2);
-        col.marker.textContent = col.isMatch ? '|' : ' ';
+        col.tile1.className = `base ${getLetterClass(col.c1, kind)}`;
+        col.tile1.textContent = col.c1;
+        col.tile2.className = `base ${getLetterClass(col.c2, kind)}`;
+        col.tile2.textContent = col.c2;
+        if (col.isMatch) {
+          col.marker.textContent = '|';
+        } else if (col.isSimilar) {
+          col.marker.textContent = ':';
+          col.marker.classList.add('match-marker-similar');
+        } else {
+          col.marker.textContent = ' ';
+        }
 
         if (index === columns.length - 1) {
           clearInterval(scrambleEntry.id);
@@ -1635,7 +1859,7 @@ function renderAlignment(
   }, waveDelayMs);
 }
 
-function renderMatrix(seq1, seq2, matrix, isStepMatrix = false) {
+function renderMatrix(seq1, seq2, matrix, isStepMatrix = false, kind = 'DNA', scoreFn = null) {
   const resultArea = document.getElementById('result-area');
   if (!resultArea) {
     return null;
@@ -1673,7 +1897,7 @@ function renderMatrix(seq1, seq2, matrix, isStepMatrix = false) {
     if (isStepMatrix) {
       th.setAttribute('role', 'columnheader');
     }
-    th.appendChild(createBaseTile(char));
+    th.appendChild(createBaseTile(char, kind));
     headerRow.appendChild(th);
   }
   thead.appendChild(headerRow);
@@ -1692,7 +1916,7 @@ function renderMatrix(seq1, seq2, matrix, isStepMatrix = false) {
       rowHeader.setAttribute('role', 'rowheader');
     }
     if (i > 0) {
-      rowHeader.appendChild(createBaseTile(seq1[i - 1]));
+      rowHeader.appendChild(createBaseTile(seq1[i - 1], kind));
     }
     row.appendChild(rowHeader);
 
@@ -1708,9 +1932,15 @@ function renderMatrix(seq1, seq2, matrix, isStepMatrix = false) {
         td.style.setProperty('--cell-delay', `${Math.min((i + j) * 40, 1500)}ms`);
       }
 
-      if (i >= 1 && j >= 1 && seq1[i - 1] === seq2[j - 1]) {
-        td.classList.add('cell-match');
-        td.dataset.base = seq1[i - 1];
+      if (i >= 1 && j >= 1) {
+        const c1 = seq1[i - 1];
+        const c2 = seq2[j - 1];
+        if (c1 === c2) {
+          td.classList.add('cell-match');
+          td.dataset.base = c1;
+        } else if (kind === 'protein' && scoreFn && scoreFn(c1, c2) > 0) {
+          td.classList.add('cell-similar');
+        }
       }
 
       cellElements.set(`${i},${j}`, td);
@@ -1747,7 +1977,13 @@ function showResultMessage(message, isError = false) {
   resultArea.appendChild(p);
 }
 
-function renderStaticCompareAlignment(alignedSeq1, alignedSeq2, positionsText = '') {
+function renderStaticCompareAlignment(
+  alignedSeq1,
+  alignedSeq2,
+  positionsText = '',
+  kind = 'DNA',
+  columnTypes = null
+) {
   const container = document.createElement('div');
   container.className = 'alignment-section compare-alignment';
 
@@ -1760,7 +1996,7 @@ function renderStaticCompareAlignment(alignedSeq1, alignedSeq2, positionsText = 
   wrapper.className = 'alignment-wrapper';
 
   if (alignedSeq1.length > LONG_ALIGNMENT_THRESHOLD) {
-    wrapper.appendChild(renderBlockAlignment(alignedSeq1, alignedSeq2, 1, 1));
+    wrapper.appendChild(renderBlockAlignment(alignedSeq1, alignedSeq2, 1, 1, kind, columnTypes));
   } else {
     const row1 = document.createElement('div');
     row1.className = 'alignment-row';
@@ -1772,12 +2008,19 @@ function renderStaticCompareAlignment(alignedSeq1, alignedSeq2, positionsText = 
     for (let i = 0; i < alignedSeq1.length; i++) {
       const c1 = alignedSeq1[i];
       const c2 = alignedSeq2[i];
-      row1.appendChild(createBaseTile(c1));
-      row2.appendChild(createBaseTile(c2));
+      row1.appendChild(createBaseTile(c1, kind));
+      row2.appendChild(createBaseTile(c2, kind));
 
       const marker = document.createElement('span');
       marker.className = 'match-marker';
-      marker.textContent = c1 !== '-' && c1 === c2 ? '|' : ' ';
+      if (c1 !== '-' && c1 === c2) {
+        marker.textContent = '|';
+      } else if (columnTypes && columnTypes[i] === 'similar') {
+        marker.textContent = ':';
+        marker.classList.add('match-marker-similar');
+      } else {
+        marker.textContent = ' ';
+      }
       matchRow.appendChild(marker);
     }
 
@@ -1810,7 +2053,17 @@ function buildCompareSummaryText(seq1, seq2, summary) {
   return `Global aligns all ${seq1.length} and ${seq2.length} letters and scores ${globalScore}. Local aligns only the best region (${regionText}) and scores ${localScore}. A local score is never lower than a global score.`;
 }
 
-function buildComparePanel({ headingId, title, data, seq1, seq2, isLocal, hideMatrices }) {
+function buildComparePanel({
+  headingId,
+  title,
+  data,
+  seq1,
+  seq2,
+  isLocal,
+  hideMatrices,
+  kind = 'DNA',
+  scoreFn = null,
+}) {
   const panel = document.createElement('section');
   panel.className = 'compare-panel';
   panel.setAttribute('aria-labelledby', headingId);
@@ -1845,8 +2098,9 @@ function buildComparePanel({ headingId, title, data, seq1, seq2, isLocal, hideMa
     return { panel, scoreValueEl: null, score: 0 };
   }
 
-  const stats = computeAlignmentStats(data.alignedSeq1, data.alignedSeq2);
-  const { grid: statsGrid, scoreValueEl } = renderStatCards(data.score, stats);
+  const isProtein = kind === 'protein';
+  const stats = computeAlignmentStats(data.alignedSeq1, data.alignedSeq2, data.columnTypes);
+  const { grid: statsGrid, scoreValueEl } = renderStatCards(data.score, stats, isProtein);
   statsGrid.classList.add('stats-grid-compact');
   panel.appendChild(statsGrid);
 
@@ -1856,7 +2110,14 @@ function buildComparePanel({ headingId, title, data, seq1, seq2, isLocal, hideMa
     note.textContent = 'Matrices are hidden for long sequences.';
     panel.appendChild(note);
   } else {
-    const { wrapper, table, cellElements } = renderMatrix(seq1, seq2, data.matrix, true);
+    const { wrapper, table, cellElements } = renderMatrix(
+      seq1,
+      seq2,
+      data.matrix,
+      true,
+      kind,
+      scoreFn
+    );
     table.classList.remove('step-matrix');
     table.classList.add('compare-matrix');
 
@@ -1891,7 +2152,13 @@ function buildComparePanel({ headingId, title, data, seq1, seq2, isLocal, hideMa
       : '';
 
   panel.appendChild(
-    renderStaticCompareAlignment(data.alignedSeq1, data.alignedSeq2, positionsText)
+    renderStaticCompareAlignment(
+      data.alignedSeq1,
+      data.alignedSeq2,
+      positionsText,
+      kind,
+      data.columnTypes
+    )
   );
 
   return { panel, scoreValueEl, score: data.score };
@@ -1953,8 +2220,12 @@ function createCoverageBars(seq1, seq2, region) {
   return wrap;
 }
 
-function renderCompareView(resultArea, seq1, seq2, match, mismatch, gap) {
-  const cmp = compareAlignments(seq1, seq2, match, mismatch, gap);
+function renderCompareView(resultArea, seq1, seq2, match, mismatch, gap, kind = 'DNA') {
+  const isProtein = kind === 'protein';
+  const scoreFn = isProtein ? blosum62Score : null;
+  const cmp = isProtein
+    ? compareAlignments(seq1, seq2, blosum62Score, gap)
+    : compareAlignments(seq1, seq2, match, mismatch, gap);
   const { global, local, summary } = cmp;
   const hideMatrices = seq1.length * seq2.length > 2500;
 
@@ -1991,6 +2262,8 @@ function renderCompareView(resultArea, seq1, seq2, match, mismatch, gap) {
     seq2,
     isLocal: false,
     hideMatrices,
+    kind,
+    scoreFn,
   });
 
   const localPanel = buildComparePanel({
@@ -2001,6 +2274,8 @@ function renderCompareView(resultArea, seq1, seq2, match, mismatch, gap) {
     seq2,
     isLocal: true,
     hideMatrices,
+    kind,
+    scoreFn,
   });
 
   grid.append(globalPanel.panel, localPanel.panel);
@@ -2019,6 +2294,8 @@ function renderCompareView(resultArea, seq1, seq2, match, mismatch, gap) {
         match,
         mismatch,
         gap,
+        kind,
+        substitutionMatrix: isProtein ? 'BLOSUM62' : null,
         globalResult: global,
         localResult: local,
       },
@@ -2108,16 +2385,24 @@ function handleAlignClick() {
     return;
   }
 
+  const kind = validation.resolvedType || getEffectiveKind(seq1, seq2);
+  const isProtein = kind === 'protein';
+  const scoreFn = isProtein ? blosum62Score : null;
+
   if (algorithm === 'both') {
-    renderCompareView(resultArea, seq1, seq2, match, mismatch, gap);
+    renderCompareView(resultArea, seq1, seq2, match, mismatch, gap, kind);
     return;
   }
 
   const isLocal = algorithm === 'sw';
   const mode = isLocal ? 'local' : 'global';
-  const result = isLocal
-    ? smithWaterman(seq1, seq2, match, mismatch, gap)
-    : needlemanWunsch(seq1, seq2, match, mismatch, gap);
+  const result = isProtein
+    ? isLocal
+      ? smithWatermanWith(seq1, seq2, blosum62Score, gap)
+      : needlemanWunschWith(seq1, seq2, blosum62Score, gap)
+    : isLocal
+      ? smithWaterman(seq1, seq2, match, mismatch, gap)
+      : needlemanWunsch(seq1, seq2, match, mismatch, gap);
 
   if (isLocal && result.score === 0) {
     showResultMessage('No local similarity found with these settings.');
@@ -2128,8 +2413,8 @@ function handleAlignClick() {
 
   // For long sequences (len1 * len2 > 2500), skip the matrix and step player.
   if (seq1.length * seq2.length > LONG_MATRIX_THRESHOLD) {
-    const stats = computeAlignmentStats(result.alignedSeq1, result.alignedSeq2);
-    const { grid: statsGrid, scoreValueEl } = renderStatCards(result.score, stats);
+    const stats = computeAlignmentStats(result.alignedSeq1, result.alignedSeq2, result.columnTypes);
+    const { grid: statsGrid, scoreValueEl } = renderStatCards(result.score, stats, isProtein);
     resultArea.appendChild(statsGrid);
     if (scoreValueEl) {
       renderOdometer(scoreValueEl, result.score);
@@ -2145,6 +2430,8 @@ function handleAlignClick() {
       score: result.score,
       identity: stats.identity,
       length: stats.length,
+      kind,
+      matrix: isProtein ? 'BLOSUM62' : null,
     });
     renderHistoryList();
 
@@ -2184,9 +2471,13 @@ function handleAlignClick() {
         match,
         mismatch,
         gap,
+        kind,
+        substitutionMatrix: isProtein ? 'BLOSUM62' : null,
         result,
       },
-      true
+      true,
+      kind,
+      result.columnTypes
     );
     return;
   }
@@ -2205,7 +2496,14 @@ function handleAlignClick() {
   explainEl.setAttribute('aria-live', 'polite');
   resultArea.appendChild(explainEl);
 
-  const { wrapper, table, cellElements } = renderMatrix(seq1, seq2, result.matrix, true);
+  const { wrapper, table, cellElements } = renderMatrix(
+    seq1,
+    seq2,
+    result.matrix,
+    true,
+    kind,
+    scoreFn
+  );
   resultArea.appendChild(wrapper);
 
   const alignmentHost = document.createElement('div');
@@ -2219,6 +2517,8 @@ function handleAlignClick() {
     match,
     mismatch,
     gap,
+    kind,
+    scoreFn,
     mode,
     steps,
     stepIndex: 0,
@@ -2295,11 +2595,13 @@ function syncPreviewsAndBackground() {
   const seq2Input = document.getElementById('seq2');
   const cleaned1 = seq1Input ? cleanSequence(seq1Input.value) : '';
   const cleaned2 = seq2Input ? cleanSequence(seq2Input.value) : '';
+  const kind = getEffectiveKind(cleaned1, cleaned2);
 
   updateDetectedBadge(cleaned1, cleaned2);
-  renderPreview('seq1', 'preview1');
-  renderPreview('seq2', 'preview2');
-  updateBackground(cleaned1, cleaned2);
+  syncScoringPanelForKind(kind);
+  renderPreview('seq1', 'preview1', kind);
+  renderPreview('seq2', 'preview2', kind);
+  updateBackground(cleaned1, cleaned2, kind);
 }
 
 const ROUTES = {
@@ -2529,9 +2831,19 @@ function openHistoryEntry(entry) {
 
   seq1Input.value = entry.seq1;
   seq2Input.value = entry.seq2;
-  matchInput.value = String(entry.match);
-  mismatchInput.value = String(entry.mismatch);
-  gapInput.value = String(entry.gap);
+  const entryKind =
+    entry.kind ||
+    (detectType(entry.seq1) === 'protein' || detectType(entry.seq2) === 'protein'
+      ? 'protein'
+      : 'auto');
+  if (entryKind === 'protein') {
+    setSequenceTypeOption('protein');
+  } else {
+    setSequenceTypeOption('auto');
+  }
+  matchInput.value = String(entry.match ?? 1);
+  mismatchInput.value = String(entry.mismatch ?? -1);
+  gapInput.value = String(entry.gap ?? (entryKind === 'protein' ? -4 : -2));
   algorithmSelect.value = entry.algorithm === 'local' ? 'sw' : 'nw';
 
   syncPreviewsAndBackground();
@@ -2788,6 +3100,18 @@ function renderHistoryList({ stagger = false, animateId = null } = {}) {
     const meta = document.createElement('div');
     meta.className = 'history-meta';
 
+    const entryKind =
+      entry.kind ||
+      (detectType(entry.seq1) === 'protein' || detectType(entry.seq2) === 'protein'
+        ? 'protein'
+        : null);
+    if (entryKind === 'protein') {
+      const kindBadge = document.createElement('span');
+      kindBadge.className = 'badge badge-protein';
+      kindBadge.textContent = 'Protein';
+      meta.appendChild(kindBadge);
+    }
+
     const badge = document.createElement('span');
     badge.className = entry.algorithm === 'local' ? 'badge badge-soon' : 'badge badge-ready';
     badge.textContent = entry.algorithm === 'local' ? 'Local' : 'Global';
@@ -2896,6 +3220,13 @@ function initApp() {
   initSampleLibrary({
     onLoadSample: (sample) => loadSample(sample, { runAlignment: true }),
   });
+
+  const gapInput = document.getElementById('gap');
+  if (gapInput) {
+    gapInput.addEventListener('input', () => {
+      gapEditedByUser = true;
+    });
+  }
 
   seq1.addEventListener('input', syncPreviewsAndBackground);
   seq2.addEventListener('input', syncPreviewsAndBackground);

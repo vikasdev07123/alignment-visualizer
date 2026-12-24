@@ -99,6 +99,8 @@ export function addEntry(storage, entry) {
     score: entry.score,
     identity: entry.identity,
     length: entry.length,
+    ...(entry.kind ? { kind: entry.kind } : {}),
+    ...(entry.matrix !== undefined ? { matrix: entry.matrix } : {}),
   };
 
   // Dedupe: remove any existing entry with the same sequences, algorithm, and scoring.

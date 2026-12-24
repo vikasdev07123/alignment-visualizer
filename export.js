@@ -13,8 +13,9 @@ export function csvEscape(value, { isNumeric = false } = {}) {
   return str;
 }
 
-function formatStats(alignedSeq1, alignedSeq2) {
+function formatStats(alignedSeq1, alignedSeq2, columnTypes = null) {
   let matches = 0;
+  let similar = 0;
   let mismatches = 0;
   let gaps = 0;
   const length = alignedSeq1.length;
@@ -26,16 +27,19 @@ function formatStats(alignedSeq1, alignedSeq2) {
       gaps += 1;
     } else if (c1 === c2) {
       matches += 1;
+    } else if (columnTypes && columnTypes[i] === 'similar') {
+      similar += 1;
     } else {
       mismatches += 1;
     }
   }
 
   const identity = length > 0 ? ((matches / length) * 100).toFixed(1) : '0.0';
-  return { matches, mismatches, gaps, length, identity };
+  const similarity = length > 0 ? (((matches + similar) / length) * 100).toFixed(1) : '0.0';
+  return { matches, similar, mismatches, gaps, length, identity, similarity };
 }
 
-function formatAlignmentBlocks(alignedSeq1, alignedSeq2, startPos1 = 1, startPos2 = 1) {
+function formatAlignmentBlocks(alignedSeq1, alignedSeq2, startPos1 = 1, startPos2 = 1, columnTypes = null) {
   if (!alignedSeq1.length) {
     return '  (no aligned region)';
   }
@@ -50,7 +54,14 @@ function formatAlignmentBlocks(alignedSeq1, alignedSeq2, startPos1 = 1, startPos
     const s2 = alignedSeq2.slice(start, start + BLOCK_SIZE);
     let m = '';
     for (let i = 0; i < s1.length; i++) {
-      m += s1[i] !== '-' && s1[i] === s2[i] ? '|' : ' ';
+      const idx = start + i;
+      if (s1[i] !== '-' && s1[i] === s2[i]) {
+        m += '|';
+      } else if (columnTypes && columnTypes[idx] === 'similar') {
+        m += ':';
+      } else {
+        m += ' ';
+      }
     }
 
     const p1Label = String(pos1).padStart(5, ' ');
@@ -71,8 +82,8 @@ function formatAlignmentBlocks(alignedSeq1, alignedSeq2, startPos1 = 1, startPos
   return lines.join('\n').trimEnd();
 }
 
-function buildSingleReportSection(label, result, seq1, seq2, isLocal) {
-  const stats = formatStats(result.alignedSeq1, result.alignedSeq2);
+function buildSingleReportSection(label, result, seq1, seq2, isLocal, isProtein = false) {
+  const stats = formatStats(result.alignedSeq1, result.alignedSeq2, result.columnTypes);
   const startPos1 = isLocal && result.startCell ? result.startCell[0] : 1;
   const startPos2 = isLocal && result.startCell ? result.startCell[1] : 1;
 
@@ -80,11 +91,19 @@ function buildSingleReportSection(label, result, seq1, seq2, isLocal) {
     `--- ${label} ---`,
     `Score: ${result.score}`,
     `Identity: ${stats.identity}%`,
-    `Alignment length: ${stats.length}`,
-    `Matches: ${stats.matches}`,
-    `Mismatches: ${stats.mismatches}`,
-    `Gaps: ${stats.gaps}`,
   ];
+
+  if (isProtein) {
+    lines.push(`Similarity: ${stats.similarity}%`);
+  }
+
+  lines.push(`Alignment length: ${stats.length}`);
+  lines.push(`Matches: ${stats.matches}`);
+  if (isProtein) {
+    lines.push(`Similar: ${stats.similar}`);
+  }
+  lines.push(`Mismatches: ${stats.mismatches}`);
+  lines.push(`Gaps: ${stats.gaps}`);
 
   if (isLocal && result.startCell && result.endCell) {
     lines.push(
@@ -93,7 +112,15 @@ function buildSingleReportSection(label, result, seq1, seq2, isLocal) {
   }
 
   lines.push('');
-  lines.push(formatAlignmentBlocks(result.alignedSeq1, result.alignedSeq2, startPos1, startPos2));
+  lines.push(
+    formatAlignmentBlocks(
+      result.alignedSeq1,
+      result.alignedSeq2,
+      startPos1,
+      startPos2,
+      result.columnTypes
+    )
+  );
   return lines.join('\n');
 }
 
@@ -107,30 +134,38 @@ export function buildTextReport(data) {
     match,
     mismatch,
     gap,
+    kind = 'DNA',
+    substitutionMatrix = null,
     date = new Date().toISOString().slice(0, 10),
     result,
     globalResult,
     localResult,
   } = data;
 
+  const isProtein = kind === 'protein';
+  const scoringLine = isProtein
+    ? `Scoring: matrix=${substitutionMatrix || 'BLOSUM62'}, gap=${gap}`
+    : `Scoring: match=${match}, mismatch=${mismatch}, gap=${gap}`;
+
   const header = [
     'Alignment Visualizer Report',
     `Date: ${date}`,
+    `Type: ${kind}`,
     `Algorithm: ${algorithm}`,
-    `Scoring: match=${match}, mismatch=${mismatch}, gap=${gap}`,
+    scoringLine,
     `Sequence 1: ${id1} (${seq1.length} letters)`,
     `Sequence 2: ${id2} (${seq2.length} letters)`,
     '',
   ];
 
   if (algorithm === 'compare' && globalResult && localResult) {
-    header.push(buildSingleReportSection('Global (Needleman-Wunsch)', globalResult, seq1, seq2, false));
+    header.push(buildSingleReportSection('Global (Needleman-Wunsch)', globalResult, seq1, seq2, false, isProtein));
     header.push('');
-    header.push(buildSingleReportSection('Local (Smith-Waterman)', localResult, seq1, seq2, true));
+    header.push(buildSingleReportSection('Local (Smith-Waterman)', localResult, seq1, seq2, true, isProtein));
   } else {
     const isLocal = algorithm === 'local';
     const label = isLocal ? 'Local (Smith-Waterman)' : 'Global (Needleman-Wunsch)';
-    header.push(buildSingleReportSection(label, result, seq1, seq2, isLocal));
+    header.push(buildSingleReportSection(label, result, seq1, seq2, isLocal, isProtein));
   }
 
   return `${header.join('\n')}\n`;
@@ -153,18 +188,23 @@ const SUMMARY_HEADER = [
   'gaps',
   'aligned_seq1',
   'aligned_seq2',
+  'type',
+  'substitution_matrix',
+  'similar',
+  'similarity_percent',
 ];
 
 function buildSummaryRow(algoName, data, result) {
-  const stats = formatStats(result.alignedSeq1, result.alignedSeq2);
+  const isProtein = data.kind === 'protein';
+  const stats = formatStats(result.alignedSeq1, result.alignedSeq2, result.columnTypes);
   const cells = [
     csvEscape(algoName),
     csvEscape(data.id1 || 'sequence_1'),
     csvEscape(data.id2 || 'sequence_2'),
     csvEscape(data.seq1.length, { isNumeric: true }),
     csvEscape(data.seq2.length, { isNumeric: true }),
-    csvEscape(data.match, { isNumeric: true }),
-    csvEscape(data.mismatch, { isNumeric: true }),
+    csvEscape(isProtein ? '' : data.match, { isNumeric: !isProtein }),
+    csvEscape(isProtein ? '' : data.mismatch, { isNumeric: !isProtein }),
     csvEscape(data.gap, { isNumeric: true }),
     csvEscape(result.score, { isNumeric: true }),
     csvEscape(Number(stats.identity), { isNumeric: true }),
@@ -174,6 +214,10 @@ function buildSummaryRow(algoName, data, result) {
     csvEscape(stats.gaps, { isNumeric: true }),
     csvEscape(result.alignedSeq1),
     csvEscape(result.alignedSeq2),
+    csvEscape(data.kind || ''),
+    csvEscape(isProtein ? data.substitutionMatrix || 'BLOSUM62' : ''),
+    csvEscape(isProtein ? stats.similar : '', { isNumeric: isProtein }),
+    csvEscape(isProtein ? Number(stats.similarity) : '', { isNumeric: isProtein }),
   ];
   return cells.join(',');
 }

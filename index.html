@@ -153,7 +153,7 @@
                 <polyline points="9 15 12 12 15 15" />
               </svg>
             </div>
-            <h2>FASTA upload</h2>
+            <h2>DNA, RNA and protein</h2>
             <span class="badge badge-ready">Ready</span>
           </div>
 
@@ -278,7 +278,7 @@
             </div>
           </div>
           <p class="fasta-privacy-note">Files are read in your browser. Nothing is uploaded.</p>
-          <div class="seq-legend" aria-label="Base color legend">
+          <div id="seq-legend" class="seq-legend" aria-label="Sequence color legend">
             <span>Legend:</span>
             <span class="base base-A">A</span>
             <span class="base base-T">T</span>
@@ -290,20 +290,26 @@
 
         <section aria-labelledby="scoring-heading">
           <h2 id="scoring-heading">Scoring Settings</h2>
+          <div id="blosum-chip" class="matrix-chip" hidden>Substitution matrix: <strong>BLOSUM62</strong></div>
           <div class="scoring-row">
-            <div class="field">
+            <div class="field" id="match-field">
               <label for="match">Match</label>
               <input id="match" name="match" type="number" value="1" />
             </div>
-            <div class="field">
+            <div class="field" id="mismatch-field">
               <label for="mismatch">Mismatch</label>
               <input id="mismatch" name="mismatch" type="number" value="-1" />
             </div>
             <div class="field">
               <label for="gap">Gap</label>
               <input id="gap" name="gap" type="number" value="-2" />
+              <span id="gap-helper" class="field-helper" hidden>Linear gap penalty</span>
             </div>
           </div>
+          <details id="blosum-details" class="blosum-details" hidden>
+            <summary>View BLOSUM62 matrix</summary>
+            <div id="blosum-matrix-host" class="blosum-matrix-wrapper"></div>
+          </details>
         </section>
 
         <section aria-labelledby="algorithm-heading">

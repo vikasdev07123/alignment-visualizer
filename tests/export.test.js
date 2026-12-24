@@ -56,8 +56,9 @@ test('buildSummaryCsv: produces header and right number of columns', () => {
 
   const lines = csv.split('\n');
   assert.equal(lines.length, 2);
-  assert.equal(lines[0].split(',').length, 16);
-  assert.equal(lines[1].split(',').length, 16);
+  assert.equal(lines[0].split(',').length, 20);
+  assert.equal(lines[1].split(',').length, 20);
+  assert.ok(lines[0].endsWith('type,substitution_matrix,similar,similarity_percent'));
 });
 
 test('buildSummaryCsv: compare mode outputs global and local rows', () => {

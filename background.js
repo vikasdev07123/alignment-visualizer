@@ -1,8 +1,15 @@
+import { getLetterColorVar } from './colors.js';
+
 const AMBIENT_COUNT = 20;
 const MAX_TOTAL_ORBS = 120;
 const MAX_SEQ_ORBS = MAX_TOTAL_ORBS - AMBIENT_COUNT;
 const PULSE_DURATION_MS = 1000;
 const VALID_BASES = new Set(['A', 'T', 'G', 'C', 'U']);
+const VALID_PROTEIN = new Set([
+  'A', 'C', 'D', 'E', 'F', 'G', 'H', 'I', 'K', 'L',
+  'M', 'N', 'P', 'Q', 'R', 'S', 'T', 'V', 'W', 'Y', 'X',
+]);
+let currentKind = 'DNA';
 
 let maxOpacity = 0.22;
 let blendMode = 'source-over';
@@ -55,8 +62,10 @@ function handleThemeChange() {
   }
 
   for (const orb of sequenceOrbs) {
-    if (orb.base && palette[orb.base]) {
-      orb.color = palette[orb.base];
+    if (orb.base) {
+      const varName = getLetterColorVar(orb.base, currentKind);
+      const cssColor = getComputedStyle(document.documentElement).getPropertyValue(varName).trim();
+      orb.color = cssColor || palette[orb.base] || palette.gap;
     }
     if (!orb.exiting) {
       orb.targetAlpha = isDark ? randomBetween(0.16, 0.25) : randomBetween(0.1, 0.16);
@@ -327,16 +336,18 @@ export function initBackground() {
   }
 }
 
-export function updateBackground(seq1 = '', seq2 = '') {
+export function updateBackground(seq1 = '', seq2 = '', kind = 'DNA') {
   if (!ctx) {
     return;
   }
 
+  currentKind = kind;
   if (!palette.ambient) {
     readPaletteFromCSS();
   }
 
-  const combined = [...`${seq1}${seq2}`.toUpperCase()].filter((ch) => VALID_BASES.has(ch));
+  const allowed = kind === 'protein' ? VALID_PROTEIN : VALID_BASES;
+  const combined = [...`${seq1}${seq2}`.toUpperCase()].filter((ch) => allowed.has(ch));
   const targetLetters = sampleEvenly(combined, MAX_SEQ_ORBS);
 
   // Count how many active orbs we need per base letter.
@@ -364,10 +375,12 @@ export function updateBackground(seq1 = '', seq2 = '') {
   }
 
   // Create new orbs (starting at alpha 0 so they fade in) for missing letters.
+  const styles = getComputedStyle(document.documentElement);
   for (const [base, want] of needed.entries()) {
     const have = activeCounts.get(base) || 0;
     const toAdd = want - have;
-    const color = palette[base] || palette.gap;
+    const varName = getLetterColorVar(base, kind);
+    const color = styles.getPropertyValue(varName).trim() || palette[base] || palette.gap;
 
     for (let i = 0; i < toAdd; i++) {
       sequenceOrbs.push(createOrb(base, color, false));
@@ -392,9 +405,10 @@ export function pulseBackground(bases = []) {
   }
 
   const now = performance.now();
+  const allowed = currentKind === 'protein' ? VALID_PROTEIN : VALID_BASES;
   for (const base of bases) {
     const upper = String(base).toUpperCase();
-    if (VALID_BASES.has(upper)) {
+    if (allowed.has(upper)) {
       activePulses.set(upper, now);
     }
   }
