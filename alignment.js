@@ -1,26 +1,34 @@
-export function needlemanWunsch(seq1, seq2, match, mismatch, gap) {
-  // 1. Determine matrix dimensions (+1 row and +1 column for the leading gap row/column).
+function makeLinearScoreFn(match, mismatch) {
+  return (a, b) => (a === b ? match : mismatch);
+}
+
+/**
+ * Classifies one aligned column as "gap", "identical", "similar" (score > 0 and different), or "mismatch".
+ */
+export function classifyColumn(a, b, scoreFn) {
+  if (a === '-' || b === '-') return 'gap';
+  if (a === b) return 'identical';
+  const s = typeof scoreFn === 'function' ? scoreFn(a, b) : -1;
+  return s > 0 ? 'similar' : 'mismatch';
+}
+
+export function needlemanWunschWith(seq1, seq2, scoreFn, gap) {
   const rows = seq1.length + 1;
   const cols = seq2.length + 1;
-
-  // 2. Create a 2D array filled with 0s of size (seq1.length + 1) by (seq2.length + 1).
   const matrix = Array.from({ length: rows }, () => Array(cols).fill(0));
 
-  // 3. Fill the first column with cumulative gap penalties: 0, gap, 2*gap, 3*gap...
   for (let i = 1; i < rows; i++) {
     matrix[i][0] = i * gap;
   }
 
-  // 4. Fill the first row with cumulative gap penalties: 0, gap, 2*gap, 3*gap...
   for (let j = 1; j < cols; j++) {
     matrix[0][j] = j * gap;
   }
 
-  // 5. Fill every remaining cell with the best of three moves: diagonal, up, or left.
   for (let i = 1; i < rows; i++) {
     for (let j = 1; j < cols; j++) {
-      const diagonalScore = seq1[i - 1] === seq2[j - 1] ? match : mismatch;
-      const fromDiagonal = matrix[i - 1][j - 1] + diagonalScore;
+      const subScore = scoreFn(seq1[i - 1], seq2[j - 1]);
+      const fromDiagonal = matrix[i - 1][j - 1] + subScore;
       const fromUp = matrix[i - 1][j] + gap;
       const fromLeft = matrix[i][j - 1] + gap;
 
@@ -28,10 +36,8 @@ export function needlemanWunsch(seq1, seq2, match, mismatch, gap) {
     }
   }
 
-  // 6. The final global alignment score is in the bottom-right cell.
   const score = matrix[rows - 1][cols - 1];
 
-  // 7. Traceback: start at the bottom-right cell and walk back to (0, 0).
   const aligned1Chars = [];
   const aligned2Chars = [];
   const path = [];
@@ -40,62 +46,54 @@ export function needlemanWunsch(seq1, seq2, match, mismatch, gap) {
   let j = seq2.length;
 
   while (i > 0 || j > 0) {
-    // Record the cell we are currently visiting on the path.
     path.push([i, j]);
 
-    const diagScore =
-      i > 0 && j > 0 ? (seq1[i - 1] === seq2[j - 1] ? match : mismatch) : null;
+    const diagScore = i > 0 && j > 0 ? scoreFn(seq1[i - 1], seq2[j - 1]) : null;
 
-    if (
-      i > 0 &&
-      j > 0 &&
-      matrix[i][j] === matrix[i - 1][j - 1] + diagScore
-    ) {
-      // Diagonal move: align seq1[i - 1] with seq2[j - 1] (match or mismatch).
+    if (i > 0 && j > 0 && matrix[i][j] === matrix[i - 1][j - 1] + diagScore) {
       aligned1Chars.push(seq1[i - 1]);
       aligned2Chars.push(seq2[j - 1]);
       i -= 1;
       j -= 1;
     } else if (i > 0 && matrix[i][j] === matrix[i - 1][j] + gap) {
-      // Up move: consume a letter from seq1 and place a gap ("-") in seq2.
       aligned1Chars.push(seq1[i - 1]);
       aligned2Chars.push('-');
       i -= 1;
     } else {
-      // Left move: place a gap ("-") in seq1 and consume a letter from seq2.
       aligned1Chars.push('-');
       aligned2Chars.push(seq2[j - 1]);
       j -= 1;
     }
   }
 
-  // Include the top-left origin cell at the end of the traceback path.
   path.push([0, 0]);
 
-  // Reverse the collected characters because we built them from end to start.
   const alignedSeq1 = aligned1Chars.reverse().join('');
   const alignedSeq2 = aligned2Chars.reverse().join('');
+  const columnTypes = [];
+  for (let k = 0; k < alignedSeq1.length; k++) {
+    columnTypes.push(classifyColumn(alignedSeq1[k], alignedSeq2[k], scoreFn));
+  }
 
-  return { matrix, score, alignedSeq1, alignedSeq2, path };
+  return { matrix, score, alignedSeq1, alignedSeq2, path, columnTypes };
 }
 
-export function smithWaterman(seq1, seq2, match, mismatch, gap) {
-  // 1. Determine matrix dimensions (+1 row and +1 column for the leading 0 row/column).
+export function needlemanWunsch(seq1, seq2, match, mismatch, gap) {
+  return needlemanWunschWith(seq1, seq2, makeLinearScoreFn(match, mismatch), gap);
+}
+
+export function smithWatermanWith(seq1, seq2, scoreFn, gap) {
   const rows = seq1.length + 1;
   const cols = seq2.length + 1;
-
-  // 2. Create a 2D array filled with 0s (first row and first column stay 0).
   const matrix = Array.from({ length: rows }, () => Array(cols).fill(0));
 
-  // Track the highest score and the first cell (row by row) that achieves it.
   let maxScore = 0;
   let endCell = null;
 
-  // 3. Fill every inner cell with max(0, diagonal, up, left).
   for (let i = 1; i < rows; i++) {
     for (let j = 1; j < cols; j++) {
-      const diagonalScore = seq1[i - 1] === seq2[j - 1] ? match : mismatch;
-      const fromDiagonal = matrix[i - 1][j - 1] + diagonalScore;
+      const subScore = scoreFn(seq1[i - 1], seq2[j - 1]);
+      const fromDiagonal = matrix[i - 1][j - 1] + subScore;
       const fromUp = matrix[i - 1][j] + gap;
       const fromLeft = matrix[i][j - 1] + gap;
 
@@ -109,7 +107,6 @@ export function smithWaterman(seq1, seq2, match, mismatch, gap) {
     }
   }
 
-  // 4. If no positive local similarity exists, return an empty alignment with score 0.
   if (maxScore === 0 || !endCell) {
     return {
       matrix,
@@ -119,10 +116,10 @@ export function smithWaterman(seq1, seq2, match, mismatch, gap) {
       path: [],
       startCell: null,
       endCell: null,
+      columnTypes: [],
     };
   }
 
-  // 5. Traceback: start at endCell and stop as soon as the cell value reaches 0.
   const aligned1Chars = [];
   const aligned2Chars = [];
   const path = [];
@@ -132,33 +129,31 @@ export function smithWaterman(seq1, seq2, match, mismatch, gap) {
   while (i > 0 && j > 0 && matrix[i][j] > 0) {
     path.push([i, j]);
 
-    const diagScore = seq1[i - 1] === seq2[j - 1] ? match : mismatch;
+    const diagScore = scoreFn(seq1[i - 1], seq2[j - 1]);
 
     if (matrix[i][j] === matrix[i - 1][j - 1] + diagScore) {
-      // Diagonal move: align seq1[i - 1] with seq2[j - 1] (match or mismatch).
       aligned1Chars.push(seq1[i - 1]);
       aligned2Chars.push(seq2[j - 1]);
       i -= 1;
       j -= 1;
     } else if (matrix[i][j] === matrix[i - 1][j] + gap) {
-      // Up move: consume a letter from seq1 and place a gap ("-") in seq2.
       aligned1Chars.push(seq1[i - 1]);
       aligned2Chars.push('-');
       i -= 1;
     } else {
-      // Left move: place a gap ("-") in seq1 and consume a letter from seq2.
       aligned1Chars.push('-');
       aligned2Chars.push(seq2[j - 1]);
       j -= 1;
     }
   }
 
-  // startCell is the last positive-scoring cell visited before hitting 0.
   const startCell = path[path.length - 1];
-
-  // Reverse the collected characters because we built them from end to start.
   const alignedSeq1 = aligned1Chars.reverse().join('');
   const alignedSeq2 = aligned2Chars.reverse().join('');
+  const columnTypes = [];
+  for (let k = 0; k < alignedSeq1.length; k++) {
+    columnTypes.push(classifyColumn(alignedSeq1[k], alignedSeq2[k], scoreFn));
+  }
 
   return {
     matrix,
@@ -168,15 +163,39 @@ export function smithWaterman(seq1, seq2, match, mismatch, gap) {
     path,
     startCell,
     endCell,
+    columnTypes,
   };
 }
 
-export function explainCell(result, seq1, seq2, row, col, match, mismatch, gap, mode = 'global') {
+export function smithWaterman(seq1, seq2, match, mismatch, gap) {
+  return smithWatermanWith(seq1, seq2, makeLinearScoreFn(match, mismatch), gap);
+}
+
+/**
+ * Accepts either:
+ *   explainCell(result, seq1, seq2, row, col, match, mismatch, gap, mode)
+ * or with a scoring function:
+ *   explainCell(result, seq1, seq2, row, col, scoreFn, gap, mode)
+ */
+export function explainCell(result, seq1, seq2, row, col, arg6, arg7, arg8 = 'global', arg9 = 'global') {
+  let scoreFn;
+  let gap;
+  let mode;
+
+  if (typeof arg6 === 'function') {
+    scoreFn = arg6;
+    gap = arg7;
+    mode = arg8;
+  } else {
+    scoreFn = makeLinearScoreFn(arg6, arg7);
+    gap = arg8;
+    mode = arg9;
+  }
+
   const isLocal = mode === 'local';
   const matrix = result.matrix;
   const best = matrix[row][col];
 
-  // Initialization cells on row 0 or column 0 have no diagonal/up/left three-way choice.
   if (row === 0 || col === 0) {
     let reason;
     if (row === 0 && col === 0) {
@@ -201,7 +220,8 @@ export function explainCell(result, seq1, seq2, row, col, match, mismatch, gap, 
   const char1 = seq1[row - 1];
   const char2 = seq2[col - 1];
   const isMatch = char1 === char2;
-  const diagDelta = isMatch ? match : mismatch;
+  const diagDelta = scoreFn(char1, char2);
+  const similar = !isMatch && diagDelta > 0;
 
   const diagSource = matrix[row - 1][col - 1];
   const upSource = matrix[row - 1][col];
@@ -228,7 +248,6 @@ export function explainCell(result, seq1, seq2, row, col, match, mismatch, gap, 
     },
   };
 
-  // Same tie-breaking priority as traceback: diagonal, then up, then left; "zero" only if 0 wins in local mode.
   let chosen;
   if (candidates.diagonal.value === best) {
     chosen = 'diagonal';
@@ -249,6 +268,9 @@ export function explainCell(result, seq1, seq2, row, col, match, mismatch, gap, 
     char1,
     char2,
     isMatch,
+    identical: isMatch,
+    similar,
+    substitutionScore: diagDelta,
     candidates,
     best,
     chosen,
@@ -262,9 +284,26 @@ export function explainCell(result, seq1, seq2, row, col, match, mismatch, gap, 
   return explanation;
 }
 
-export function compareAlignments(seq1, seq2, match, mismatch, gap) {
-  const global = needlemanWunsch(seq1, seq2, match, mismatch, gap);
-  const local = smithWaterman(seq1, seq2, match, mismatch, gap);
+/**
+ * Accepts either:
+ *   compareAlignments(seq1, seq2, match, mismatch, gap)
+ * or with a scoring function:
+ *   compareAlignments(seq1, seq2, scoreFn, gap)
+ */
+export function compareAlignments(seq1, seq2, arg3, arg4, arg5) {
+  let scoreFn;
+  let gap;
+
+  if (typeof arg3 === 'function') {
+    scoreFn = arg3;
+    gap = arg4;
+  } else {
+    scoreFn = makeLinearScoreFn(arg3, arg4);
+    gap = arg5;
+  }
+
+  const global = needlemanWunschWith(seq1, seq2, scoreFn, gap);
+  const local = smithWatermanWith(seq1, seq2, scoreFn, gap);
 
   const hasLocalRegion =
     local.score > 0 && Array.isArray(local.startCell) && Array.isArray(local.endCell);
