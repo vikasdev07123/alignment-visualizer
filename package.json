@@ -1,6 +1,7 @@
 {
   "name": "alignment-visualizer",
-  "version": "0.2.0",
+  "version": "1.0.0",
+  "license": "MIT",
   "description": "Interactive sequence alignment visualizer for Needleman-Wunsch (global) and Smith-Waterman (local) built with plain HTML, CSS, JavaScript, and Vite.",
   "keywords": [
     "bioinformatics",

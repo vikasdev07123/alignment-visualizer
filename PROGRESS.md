@@ -192,6 +192,10 @@ Entries are listed oldest first from `git log --oneline --reverse`:
     - Added `accents.js` (**Blue**, **Violet**, **Teal**, **Emerald**, **Amber**, **Rose**, **Graphite**), `color-utils.js` (`contrastRatio` WCAG 2.1 formula), and `tests/accents.test.js` (verifying 7 unique valid accents and `>= 4.5:1` contrast in both themes). Defined `:root[data-accent]` and `:root[data-theme="dark"][data-accent]` CSS tokens with `color-mix()` derived values, set `accent-color: var(--primary)`, extended the pre-paint `<head>` script for `av.accent`, added the keyboard-accessible palette popover with 7 round `44px` swatches + checkmark draw + **Reset to Blue** + View Transitions circular wipe (`450ms`), wired `accentchange` in `background.js`, and extended `scripts/check-overflow.mjs` with `amber` dark / `violet` light / open popover checks.
     - How to check it: Click the colored-dots palette icon in the top nav, pick any accent in light or dark mode (circular wipe from the clicked swatch), confirm buttons, nav underline, sliders, traceback path, and ambient orbs update while DNA/RNA/protein colors stay unchanged, then refresh to verify persistence.
 
+47. **Release 1.0.0 (`v1.0.0`)**
+    - Ran final regression checks (`npm test` 57/57, `npm run build`, `npm audit --omit=dev` 0 vulnerabilities), self-hosted Inter Variable (`@fontsource-variable/inter`, latin subset only, `48.36 kB` woff2), removed Google Fonts links, added `<noscript>`, added `vercel.json` security & cache headers, added `og:site_name` and `twitter:card` metadata, added `.github/workflows/ci.yml` (Node 20), updated `package.json` to `1.0.0` (MIT), and refreshed `README.md`.
+    - How to check it: Run `npm test` (57/57 pass), `npm run build`, and `npm run preview`, verify zero external font requests in DevTools Network tab, and review `README.md`, `LICENSE`, `vercel.json`, and `.github/workflows/ci.yml`. *(Automated Playwright overflow, Lighthouse, and headless Chrome screenshot capture could not run in this environment.)*
+
 ## Files
 
 - `index.html` — Page structure and semantic markup: pre-paint theme script, background canvas, sticky nav with theme toggle, Home hero with live preview card and 4 tiles, New Analysis tool with example chips, sequence textareas with preview divs and legend, scoring inputs, algorithm dropdown, **Align** button, and `#result-area`.
@@ -266,6 +270,10 @@ Tracking the 10 transitions from the reel:
 - [x] E FASTA upload and export
 - [x] F protein and BLOSUM62
 - [x] G Learn Algorithms page
+- [ ] More substitution matrices
+- [ ] Affine gap penalties
+- [ ] IUPAC ambiguity codes
+- [ ] Deploy
 
 ## How to Run
 

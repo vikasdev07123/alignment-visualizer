@@ -8,20 +8,25 @@ Link coming after deployment.
 
 ## Features
 
-- **Needleman-Wunsch global alignment** with customizable match, mismatch, and gap penalties.
-- **Smith-Waterman local alignment** with 0-floor scoring, max-score cell highlight, aligned sequence positions, and graceful handling when no local similarity exists.
-- **Compare mode (global vs local)** showing a dynamic summary card, local region coverage bars, side-by-side panels with stats and glowing traceback paths, and **Open in step player** buttons (hiding matrices automatically for very long pairs where `len1 × len2 > 2500`).
-- **Step player with explanations**: Play / Pause / Replay, Previous, Next, Reset, Skip, speed slider (`0.25×`–`4×`), scrubber, pulsing active cell, dashed source cell outlines, and readable calculation explanations (also on hover, tap, and keyboard arrow-key navigation).
-- **Color-coded base previews** for DNA (`A`, `T`, `G`, `C`) and RNA (`A`, `U`, `G`, `C`) with live cleaning and invalid-character warnings.
-- **Results stat cards and polished motion**: odometer final score, identity %, alignment length, matches, mismatches, gaps, text-decode aligned reveal, copy-to-clipboard button, and stacked toast notifications with SVG draw icons and undo actions.
-- **Sample Library** (`#library`): 9 curated DNA and RNA examples in a 3D depth carousel with pointer-event drag/lift, velocity snapping, arrow buttons, dots, keyboard navigation, and live computed scores.
-- **Recent analyses**: saves single global/local alignments in `localStorage` (`av.history.v1`, up to 20 deduplicated items) with mini colored base tiles, relative timestamps, delete collapse, pointer swipe-to-delete, and 5-second undo.
-- **Light and dark themes** with a refined navy dark palette, pre-paint no-flash script, `prefers-color-scheme` fallback, View Transitions circular wipe, and reactive canvas background orbs.
-- **Accessibility**: skip-to-content link, semantic landmarks, one `<h1>` per page, unique route titles, WCAG AA contrast in both themes, `role="grid"` with roving `tabindex`, `aria-live` announcements, and full `prefers-reduced-motion` support.
+- **Needleman-Wunsch global alignment and Smith-Waterman local alignment** with customizable scoring, 0-floor local scoring, max-score cell highlighting, and aligned sequence positions.
+- **Compare mode with coverage bars**: side-by-side global vs local comparison with dynamic summary text, horizontal local-region coverage bars, glowing traceback paths, and **Open in step player** buttons.
+- **DNA, RNA, and protein with BLOSUM62**: segmented **Auto / DNA / RNA / Protein** type selector, BLOSUM62 scoring matrix (expandable heat-colored 20×20 table), residue group colors, similar-column markers (`:`), and protein similarity stat cards.
+- **Interactive step player with per-cell explanations**: Play / Pause / Replay, Previous, Next, Reset, Skip, speed slider (`0.25×`–`4×`), scrubber, pulsing active cell, dashed source outlines, and readable calculations on hover, tap, and keyboard arrow-key navigation.
+- **FASTA upload**: browser-only `.fasta`, `.fa`, `.fna`, and `.txt` file upload, drag-and-drop, paste header detection, `>1 MB` rejection, multi-record picker `<dialog>`, and wrapped 60-column alignment view for long sequences.
+- **Export as text report and CSV**: dated downloads for aligned report (`.txt`), summary metrics (`.csv`), and scoring matrix (`.csv`) with spreadsheet formula-injection protection.
+- **Sample Library** (`#library`): 14 curated DNA, RNA, and protein examples in a 3D depth carousel with pointer-event drag/lift, velocity snapping, arrow buttons, dots, keyboard navigation, and live computed scores.
+- **Recent analyses saved in the browser**: stores up to 20 deduplicated single alignments in `localStorage` (`av.history.v1`) with mini colored tiles, relative timestamps, delete collapse, pointer swipe-to-delete, and 5-second undo.
+- **Learn page** (`#learn`): six interactive sections covering placing a gap by hand, a compact `GAT` vs `GT` step player, a live scoring experiment, a BLOSUM62 substitution explorer, a 10-term glossary, and a 5-question quiz computed from the live algorithms.
+- **Light and dark themes with 7 accent colors**: refined light and navy dark palettes, pre-paint no-flash theme/accent script, View Transitions circular wipe, 7 WCAG AA accents (`Blue`, `Violet`, `Teal`, `Emerald`, `Amber`, `Rose`, `Graphite`), and reactive canvas orbs.
+- **Responsive and keyboard accessible**: scales cleanly from `360px` phones to desktop, `>= 44px` touch targets, skip-to-content link, semantic landmarks, roving `tabindex` matrix grid, visible focus rings, and `prefers-reduced-motion` support.
+
+## Screenshots
+
+_Screenshots pending local capture (`docs/screenshots/` and `public/og-image.png` are reserved for the desktop/mobile captures taken after running a headless Chromium browser locally)._
 
 ## How the algorithms work
 
-Both algorithms build a `(m + 1) × (n + 1)` dynamic programming matrix $H$ for sequences of lengths $m$ and $n$, with scoring parameters `match`, `mismatch`, and `gap`.
+Both algorithms build an `(m + 1) × (n + 1)` dynamic programming matrix $H$ for sequences of lengths $m$ and $n$, with scoring function $s(a_i, b_j)$ (either `match`/`mismatch` for nucleotides or `BLOSUM62` for proteins) and a linear `gap` penalty.
 
 ### Needleman-Wunsch (global alignment)
 
@@ -35,7 +40,7 @@ H[i, j-1] + \text{gap}
 \end{cases}
 $$
 
-Traceback starts at the bottom-right cell $(m, n)$ and walks back to $(0, 0)$ with tie-breaking priority: **diagonal → up → left**.
+Traceback starts at $(m, n)$ and walks back to $(0, 0)$ with priority: **diagonal → up → left**.
 
 ### Smith-Waterman (local alignment)
 
@@ -50,14 +55,15 @@ H[i, j-1] + \text{gap}
 \end{cases}
 $$
 
-Traceback starts at the highest-scoring cell in the matrix (`endCell`) and stops as soon as a cell value reaches `0` (`startCell` is the last positive cell before `0`).
+Traceback starts at the highest-scoring cell (`endCell`) and stops when a cell reaches `0`.
 
 ## Tech stack
 
 - Plain **HTML5**
-- Modern **CSS3** (custom properties, Grid, Flexbox, View Transitions API, CSS animations)
+- Modern **CSS3** (custom properties, `color-mix()`, Grid, Flexbox, View Transitions API, CSS animations)
 - Vanilla **JavaScript** (ES modules, HTML5 Canvas 2D, Pointer Events, Web Storage API)
 - **Vite** for development server and production bundling
+- **Self-hosted Inter Variable** (`@fontsource-variable/inter`, latin subset only)
 - **Node.js built-in test runner** (`node --test`)
 - No UI framework or animation library
 
@@ -84,42 +90,67 @@ Open the local URL printed by Vite (typically `http://localhost:5173/`). Do **no
 
 ## Project structure
 
-- `index.html` — Semantic page shell, pre-paint theme script, metadata, skip link, sticky nav, Home (`#home`), Sample Library (`#library`), and New Analysis (`#analysis`) views.
-- `style.css` — Light and dark theme CSS variables, responsive layouts, components, matrices, carousel depth, toast stack, animations, and reduced-motion rules.
-- `main.js` — App controller: hash router, theme toggle with circular wipe, sequence previews, step player, hover/keyboard inspection, compare mode UI, coverage bars, and recent analyses integration.
-- `alignment.js` — Pure alignment algorithms: `needlemanWunsch`, `smithWaterman`, `explainCell`, and `compareAlignments`.
-- `samples.js` — Single source of truth for the 9 curated DNA and RNA alignment samples.
+- `index.html` — Semantic shell, pre-paint theme/accent script, `<noscript>`, metadata, skip link, sticky nav with accent popover and theme toggle, and all four route sections (`#home`, `#learn`, `#library`, `#analysis`).
+- `style.css` — Self-hosted Inter `@font-face`, light/dark theme tokens, 7 accent definitions, responsive layouts, matrix/player/carousel/Learn/toast/popover styles, and `prefers-reduced-motion` rules.
+- `main.js` — App controller: hash router, theme & accent switchers with circular wipe, previews, FASTA handling, validation, step player, hover/keyboard inspection, compare mode, coverage bars, exports, and history UI.
+- `alignment.js` — Pure alignment algorithms: `needlemanWunsch`, `smithWaterman`, `needlemanWunschWith`, `smithWatermanWith`, `classifyColumn`, `explainCell`, and `compareAlignments`.
+- `blosum62.js` — Exact BLOSUM62 substitution matrix (20 standard amino acids plus `X`) and `blosum62Score(a, b)`.
+- `colors.js` — Kind-aware sequence letter color helper (`getLetterClass`, `getLetterColorVar`) keeping nucleotide and protein colors distinct.
+- `accents.js` — Definitions for the 7 accent color palettes (`Blue`, `Violet`, `Teal`, `Emerald`, `Amber`, `Rose`, `Graphite`).
+- `color-utils.js` — WCAG 2.1 relative luminance and `contrastRatio(hexA, hexB)` utility.
+- `sequences.js` — FASTA parser, type detector, DNA/RNA converters, and alignment validator (`MAX_LENGTH = 2000`).
+- `export.js` — Pure text report and CSV builders with formula-injection escaping (`csvEscape`).
+- `samples.js` — Single source of truth for the 14 curated DNA, RNA, and protein examples.
 - `carousel.js` — Sample Library 3D depth carousel with live metrics, keyboard controls, and drag-with-lift.
 - `preview.js` — Home hero live looping Needleman-Wunsch preview card (`GATTACA` vs `GATACA`).
 - `history.js` — Storage-injected `localStorage` persistence (`av.history.v1`) with deduplication, 20-item cap, and in-memory fallback.
-- `toast.js` — Accessible max-3 stacked toast notifications with SVG stroke-draw icons and optional action buttons.
+- `toast.js` — Accessible max-3 stacked toast notifications with SVG draw icons and undo actions.
+- `matrix-scale.js` — `ResizeObserver`-powered matrix cell scaling (`26px`–`56px`).
+- `learn.js` / `learn-ui.js` — Pure logic and interactive DOM widgets for the 6-section Learn page.
 - `background.js` — Ambient and sequence-reactive HTML5 `<canvas>` orb animation.
 - `public/favicon.svg` — DNA double-helix SVG favicon.
-- `tests/` — Unit tests for algorithms (`alignment.test.js`), history (`history.test.js`), and samples (`samples.test.js`).
-- `PROGRESS.md` — Development log, motion checklist, and roadmap.
+- `vercel.json` — Security and immutable asset cache headers.
+- `.github/workflows/ci.yml` — GitHub Actions CI running `npm ci`, `npm test`, and `npm run build` on Node 20.
+- `scripts/check-overflow.mjs` — Dev-only Playwright horizontal overflow checker.
+- `tests/` — Unit tests (`alignment`, `blosum62`, `accents`, `export`, `history`, `learn`, `samples`, `sequences`).
+- `PROGRESS.md` — Development log and motion checklist.
 - `src/main.js`, `src/style.css` — Unused starter files from the initial Vite scaffold.
 
 ## Testing
 
-Run the automated test suite with:
+Run the automated unit test suite with:
 
 ```bash
 npm test
 ```
 
-This runs Node's built-in test runner (`node --test`) against `tests/alignment.test.js`, `tests/history.test.js`, and `tests/samples.test.js` (24 tests covering Needleman-Wunsch, Smith-Waterman, `explainCell`, `compareAlignments`, history rules and corrupted storage fallback, and sample integrity).
+This runs Node's built-in test runner (`node --test`) across 8 test files (**57 passing tests**) covering algorithms, BLOSUM62, accent contrast ratios, CSV/text exports, history persistence, Learn page logic/quiz, sample validation, and FASTA/sequence validation.
 
 ## Accessibility and motion
 
-- **Reduced motion**: honors `prefers-reduced-motion: reduce` across all animations (card entrance, tile pop, odometer, text decode, step player, carousel depth, coverage bars, toast slides, SVG draws, canvas orbs, and theme wipe).
-- **Keyboard support**: skip-to-content link, visible focus rings in both themes, `role="grid"` matrix with roving `tabindex` and arrow-key navigation, carousel arrow keys, focusable buttons on every control, and keyboard-accessible history deletion.
-- **Screen reader notes**: unique page titles per route, focus moves to the active page `<h1>` on hash navigation, rolling odometer digits and scrambling decode tiles are hidden with `aria-hidden="true"` and paired with `.sr-only` final text, `aria-live="polite"` is active on the explanation panel only when paused, and error toasts use `role="alert"`.
+- **Reduced motion**: honors `prefers-reduced-motion: reduce` across all animations (card entrance, tile pop, odometer, text decode, step player, carousel depth, coverage bars, toast slides, SVG draws, canvas orbs, pill scrolling, and circular wipes).
+- **Keyboard support**: skip-to-content link, visible focus rings in both themes and all 7 accents, `role="grid"` matrix with roving `tabindex`, arrow-key navigation in the segmented control, accent picker, and carousel, and `Esc` closing dialogs/popovers.
+- **Screen reader notes**: unique page titles per route, focus moves to the active page `<h1>` on hash navigation, rolling odometer digits and scrambling decode tiles are hidden with `aria-hidden="true"` and paired with `.sr-only` final text, and error toasts use `role="alert"`.
+
+## Privacy
+
+- Everything runs 100% in your browser.
+- FASTA files are read locally with the File API and are **never uploaded** to any server.
+- Recent analyses, theme, and accent preferences are stored only in your browser's `localStorage`.
+- No analytics, trackers, or third-party font requests.
+
+## Limits
+
+- Supports nucleotides (`A`, `T`, `G`, `C`, `U`) and the 20 standard amino acids plus `X`.
+- Maximum **2,000 letters** per sequence.
+- Linear gap penalty only (no affine gap open/extend penalties).
+- Protein alignments use **BLOSUM62** only.
 
 ## Roadmap
 
-- FASTA file upload and alignment export
-- Protein sequences and BLOSUM62 substitution matrix
-- Learn Algorithms page
+- More substitution matrices (e.g. PAM250, BLOSUM45)
+- Affine gap penalties (gap open + gap extend)
+- IUPAC nucleotide ambiguity codes
 
 ## Author
 
