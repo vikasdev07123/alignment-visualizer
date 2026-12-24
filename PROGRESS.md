@@ -196,6 +196,11 @@ Entries are listed oldest first from `git log --oneline --reverse`:
     - Ran final regression checks (`npm test` 57/57, `npm run build`, `npm audit --omit=dev` 0 vulnerabilities), self-hosted Inter Variable (`@fontsource-variable/inter`, latin subset only, `48.36 kB` woff2), removed Google Fonts links, added `<noscript>`, added `vercel.json` security & cache headers, added `og:site_name` and `twitter:card` metadata, added `.github/workflows/ci.yml` (Node 20), updated `package.json` to `1.0.0` (MIT), and refreshed `README.md`.
     - How to check it: Run `npm test` (57/57 pass), `npm run build`, and `npm run preview`, verify zero external font requests in DevTools Network tab, and review `README.md`, `LICENSE`, `vercel.json`, and `.github/workflows/ci.yml`. *(Automated Playwright overflow, Lighthouse, and headless Chrome screenshot capture could not run in this environment.)*
 
+48. **Live (`v1.0.0` + final cleanup)**
+    - **Live site**: `https://alignment-visualizer.vercel.app`
+    - **Repository**: `https://github.com/vikasdev07123/alignment-visualizer`
+    - Added live link and CI/MIT/Live badges to `README.md`, canonical/Open Graph/Twitter metadata to `index.html`, `homepage`/`repository`/`bugs` to `package.json`, `public/robots.txt`, and `public/sitemap.xml` (`71322d0`). Removed unused Vite starter files `src/main.js` and `src/style.css` (`48dd436`). Verified zero `console.log`/`console.table`/`console.debug` calls in production code.
+
 ## Files
 
 - `index.html` — Page structure and semantic markup: pre-paint theme script, background canvas, sticky nav with theme toggle, Home hero with live preview card and 4 tiles, New Analysis tool with example chips, sequence textareas with preview divs and legend, scoring inputs, algorithm dropdown, **Align** button, and `#result-area`.
@@ -226,15 +231,14 @@ Entries are listed oldest first from `git log --oneline --reverse`:
 - `package.json` / `package-lock.json` — Vite project configuration and locked dev dependency (`vite`).
 - `.gitignore` — Excludes `node_modules`, `dist`, logs, and editor files from Git.
 - `public/favicon.svg` — Browser tab icon referenced by `index.html`.
-- `src/main.js` / `src/style.css` — Unused starter files left from the initial Vite scaffold (`index.html` loads root `/main.js` and `./style.css` instead).
+- `public/robots.txt` / `public/sitemap.xml` — Crawler guidance pointing to the live Vercel home URL.
 
 ## Known Limits
 
 - **Protein uses BLOSUM62 only (no PAM, no other matrices); linear gap penalty only; B, Z, J, O and U not supported in protein mode.**
 - **Maximum 2000 letters per sequence; IUPAC nucleotide ambiguity codes such as N are not supported yet.**
 - **Compare runs are not saved in history**: only single global and local runs are stored in `localStorage`.
-- **Unused Vite starter files**: `src/main.js` and `src/style.css` remain from the initial scaffold and are not imported.
-- **Manual visual check / Lighthouse / Playwright pending**: headless Chrome and Playwright are not installed in this environment.
+- **Manual visual check / Lighthouse / Playwright / `public/og-image.png` pending**: headless Chrome and Playwright are not installed in this environment.
 
 ## Motion Checklist
 
@@ -270,10 +274,15 @@ Tracking the 10 transitions from the reel:
 - [x] E FASTA upload and export
 - [x] F protein and BLOSUM62
 - [x] G Learn Algorithms page
-- [ ] More substitution matrices
-- [ ] Affine gap penalties
-- [ ] IUPAC ambiguity codes
 - [ ] Deploy
+
+## Next ideas
+
+- More substitution matrices
+- Affine gap penalties
+- IUPAC codes
+- Shareable result links
+- Unit tests for the UI
 
 ## How to Run
 
