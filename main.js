@@ -2734,9 +2734,14 @@ function loadSample(sample, { runAlignment = false } = {}) {
 
   seq1Input.value = sample.seq1;
   seq2Input.value = sample.seq2;
-  matchInput.value = String(sample.match);
-  mismatchInput.value = String(sample.mismatch);
-  gapInput.value = String(sample.gap);
+  if (sample.kind === 'protein') {
+    setSequenceTypeOption('protein');
+  } else {
+    setSequenceTypeOption('auto');
+  }
+  matchInput.value = String(sample.match ?? 1);
+  mismatchInput.value = String(sample.mismatch ?? -1);
+  gapInput.value = String(sample.gap ?? (sample.kind === 'protein' ? -4 : -2));
   algorithmSelect.value =
     sample.algorithm === 'both' ? 'both' : sample.algorithm === 'local' ? 'sw' : 'nw';
 

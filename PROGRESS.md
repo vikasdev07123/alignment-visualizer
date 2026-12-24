@@ -156,9 +156,25 @@ Entries are listed oldest first from `git log --oneline --reverse`:
     - Created pure `export.js` (`csvEscape` with formula-injection protection, `buildTextReport`, `buildSummaryCsv`, `buildMatrixCsv`), added the **Export** button group (**Download report (.txt)**, **Download summary (.csv)**, **Download matrix (.csv)** disabled when hidden) with Blob downloads, compare-mode dual-matrix downloads, `"Report downloaded"` toast, and 5 unit tests in `tests/export.test.js` (`42/42` passing).
     - How to check it: Run an alignment and click **Download report (.txt)**, **Download summary (.csv)**, and **Download matrix (.csv)** — each downloads immediately with the dated filename and a checkmark toast.
 
-38. **Mobile pass (`cce44ea`, `f8c10ed`, touch-friendly commit)**
+38. **Mobile pass (`cce44ea`, `f8c10ed`, `0fb44fe`)**
     - Added dev-only overflow checker `scripts/check-overflow.mjs` (widths `360`, `390`, `768`, `1024`, light & dark; screenshots saved to git-ignored `.overflow-screenshots/`), fixed flex/grid overflow root causes (`min-width: 0`, `max-width: 100%`, `overflow-wrap: anywhere` — no `overflow-x: hidden` on `body`), added shared `matrix-scale.js` (`ResizeObserver`, `--cell-size` clamped `26px–56px`, sticky header/row labels, `"Swipe to see more"` hint), and upgraded mobile touch ergonomics (`44px` hit targets, `16px` inputs to prevent iOS zoom, full-width sliders, `100dvh`, safe-area toast sizing, brand text hidden under `420px`).
     - How to re-run the overflow check: install Playwright once (`npm install -D playwright && npx playwright install chromium`), start `npm run dev`, then run `node scripts/check-overflow.mjs`. *(Note: Playwright / headless Chrome is not installed in this environment, so automated screenshots could not be generated here.)*
+
+39. **`7ccee0f` — Phase 18: scoring functions and BLOSUM62 with tests**
+    - Created `blosum62.js` exporting `BLOSUM62`, `BLOSUM62_ORDER`, and `blosum62Score(a, b)` (including `X`, with `X-X = -1`), generalized `alignment.js` with `needlemanWunschWith`, `smithWatermanWith`, `classifyColumn`, and flexible `explainCell` / `compareAlignments` signatures (keeping all existing nucleotide signatures intact), and added `tests/blosum62.test.js` (`46/46` passing).
+    - How to check it: Run `npm test` — verifies symmetry, diagonal/spot values, `MKTAYIAKQR` vs `MKTAYLAKQR` = `47`, `MKTAYDAKQR` = `42`, `MKTAYAKQR` = `41`, `GSMKTAYIAKQRQISFVK` vs `MKTAYIAKQRQ` (global `26`, local `54`), and `HEAGAWGHEE` vs `PAWHEAE` (global `12`, local `25`).
+
+40. **`9355ab3` — Phase 18: sequence type selector and validation**
+    - Updated `sequences.js` to accept `X` in the amino-acid alphabet and added `typeOption` (`auto`, `DNA`, `RNA`, `protein`) to `validateForAlignment` (detecting mixed DNA/protein in auto, allowing `ACGT` as protein when selected, listing invalid protein letters and mentioning unsupported `B, Z, J, O, U`), plus the accessible **Auto / DNA / RNA / Protein** segmented control with live `"Detected: ..."` badge.
+    - How to check it: Switch the segmented control with mouse or Arrow keys; try mixing `GATTACA` and `MKTVRQ` in **Auto** to see the different-types error, then try `ACGT` in **Protein** mode.
+
+41. **`e409c1e` — Phase 18: protein UI, colors and results**
+    - Added `colors.js` with kind-aware residue group classes (AA contrast in light & dark), hid Match/Mismatch in protein mode with a `"Substitution matrix: BLOSUM62"` chip, `"Linear gap penalty"` helper, auto gap default (`-2` ↔ `-4`), expandable `<details>` **View BLOSUM62 matrix** heat-colored 20×20 table, `.cell-similar` dotted tints, `|` and `:` match markers, 8 protein stat cards (adding **Similarity %** and **Similar**), protein step-player explanations, optional `kind`/`matrix` history fields with `Protein` badge, extended summary CSV/report exports, and updated Home tile #3 to **DNA, RNA and protein** (`Ready`).
+    - How to check it: Open **New Analysis**, switch to **Protein**, expand **View BLOSUM62 matrix**, align `MKTAYIAKQR` vs `MKTAYLAKQR` (score `47`, `:` marker under `I/L`, 8 stat cards, protein explanation), then check **Home** Recent analyses for the `Protein` badge.
+
+42. **Phase 18: protein samples and docs**
+    - Added 5 curated protein samples to `samples.js` (**Similar swap**, **Radical swap**, **Missing residue**, **Tag removed**, **Textbook pair**), updated `carousel.js` (**Protein** badge, `"BLOSUM62, gap -4"`, live BLOSUM62 scores) and `tests/samples.test.js` (`48/48` passing).
+    - How to check it: Open **Sample Library** and browse to the 5 protein cards — verify live scores **47**, **42**, **41**, **Global 26, Local 54**, and **Global 12, Local 25**, and click **Load in analysis** to run any of them.
 
 ## Files
 
@@ -169,7 +185,9 @@ Entries are listed oldest first from `git log --oneline --reverse`:
 - `toast.js` — Toast notification stack module: exports `showToast({ type, title, message, duration })` with max-3 collapsed/expanded stacking, hover/focus timer pause, `aria-live` / `role="alert"` accessibility, and `pathLength="1"` SVG draw icons.
 - `alignment.js` — Alignment algorithm module: exports `needlemanWunsch` (global), `smithWaterman` (local), and `explainCell` (per-cell candidate calculation and winner).
 - `history.js` — Recent analyses storage module: exports `loadHistory`, `addEntry`, `removeEntry`, `restoreEntry`, and `clearHistory` with versioned JSON, deduplication, 20-item cap, and in-memory fallback.
-- `samples.js` — Shared single source of truth exporting 8 curated DNA/RNA alignment examples used by both **New Analysis** chips and **Sample Library**.
+- `blosum62.js` — Exact BLOSUM62 substitution matrix (20 standard amino acids plus `X`) and `blosum62Score(a, b)`.
+- `colors.js` — Kind-aware sequence letter color helper (`getLetterClass`, `getLetterColorVar`) separating DNA/RNA colors from protein residue groups.
+- `samples.js` — Shared single source of truth exporting 14 curated DNA, RNA, and protein alignment examples.
 - `carousel.js` — Sample Library 3D depth carousel module with live computed scores/identity, keyboard/ARIA accessibility, and pointer-event drag with lift.
 - `sequences.js` — FASTA parsing, sequence type detection, DNA/RNA conversion, and alignment validation (`MAX_LENGTH = 2000`).
 - `export.js` — Pure report and CSV export builders with spreadsheet formula-injection protection (`csvEscape`, `buildTextReport`, `buildSummaryCsv`, `buildMatrixCsv`).
@@ -186,10 +204,11 @@ Entries are listed oldest first from `git log --oneline --reverse`:
 
 ## Known Limits
 
-- **Nucleotides only (A, C, G, T, U); maximum 2000 letters per sequence; IUPAC ambiguity codes such as N are not supported yet.**
+- **Protein uses BLOSUM62 only (no PAM, no other matrices); linear gap penalty only; B, Z, J, O and U not supported in protein mode.**
+- **Maximum 2000 letters per sequence; IUPAC nucleotide ambiguity codes such as N are not supported yet.**
 - **Compare runs are not saved in history**: only single global and local runs are stored in `localStorage`.
 - **Unused Vite starter files**: `src/main.js` and `src/style.css` remain from the initial scaffold and are not imported.
-- **Manual visual check / Lighthouse pending**: headless Chrome / remote debugging was unavailable in this environment, so please run a quick visual check across both themes and Lighthouse in Chrome DevTools.
+- **Manual visual check / Lighthouse / Playwright pending**: headless Chrome and Playwright are not installed in this environment.
 
 ## Motion Checklist
 
@@ -217,13 +236,13 @@ Tracking the 10 transitions from the reel:
 - [x] Sample library (one-click example chips)
 - [x] Global vs local comparison
 - [x] FASTA upload and export
-- [ ] Protein and BLOSUM62
+- [x] Protein and BLOSUM62
 - [x] README, tests, GitHub and deploy (README and tests done; GitHub/deploy pending)
 - [x] C2 Sample Library page (carousel depth, drag lift)
 - [x] D global vs local side by side
 - [ ] Release (README, accessibility check, GitHub, deploy)
 - [x] E FASTA upload and export
-- [ ] F protein and BLOSUM62
+- [x] F protein and BLOSUM62
 - [ ] G Learn Algorithms page
 
 ## How to Run

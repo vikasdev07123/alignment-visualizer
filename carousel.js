@@ -1,26 +1,29 @@
 import { SAMPLES } from './samples.js';
-import { needlemanWunsch, smithWaterman, compareAlignments } from './alignment.js';
+import {
+  needlemanWunsch,
+  smithWaterman,
+  needlemanWunschWith,
+  smithWatermanWith,
+  compareAlignments,
+} from './alignment.js';
+import { blosum62Score } from './blosum62.js';
+import { getLetterClass } from './colors.js';
 
 const VALID_BASES = new Set(['A', 'T', 'G', 'C', 'U']);
 
-function createBaseTile(char) {
+function createBaseTile(char, kind = 'DNA') {
   const tile = document.createElement('span');
-  tile.className = 'base base-mini';
+  tile.className = `base base-mini ${getLetterClass(char, kind)}`;
   tile.textContent = char;
-  if (VALID_BASES.has(char)) {
-    tile.classList.add(`base-${char}`);
-  } else {
-    tile.classList.add('base-invalid');
-  }
   return tile;
 }
 
-function createSequencePreview(seq) {
+function createSequencePreview(seq, kind = 'DNA') {
   const row = document.createElement('div');
   row.className = 'library-seq-row';
   const shown = seq.slice(0, 14);
   for (const ch of shown) {
-    row.appendChild(createBaseTile(ch));
+    row.appendChild(createBaseTile(ch, kind));
   }
   if (seq.length > 14) {
     const more = document.createElement('span');
@@ -32,14 +35,12 @@ function createSequencePreview(seq) {
 }
 
 function computeSampleMetrics(sample) {
+  const isProtein = sample.kind === 'protein';
+
   if (sample.algorithm === 'both') {
-    const cmp = compareAlignments(
-      sample.seq1,
-      sample.seq2,
-      sample.match,
-      sample.mismatch,
-      sample.gap
-    );
+    const cmp = isProtein
+      ? compareAlignments(sample.seq1, sample.seq2, blosum62Score, sample.gap)
+      : compareAlignments(sample.seq1, sample.seq2, sample.match, sample.mismatch, sample.gap);
     return {
       isCompare: true,
       globalScore: cmp.summary.globalScore,
@@ -47,8 +48,11 @@ function computeSampleMetrics(sample) {
     };
   }
 
-  const result =
-    sample.algorithm === 'local'
+  const result = isProtein
+    ? sample.algorithm === 'local'
+      ? smithWatermanWith(sample.seq1, sample.seq2, blosum62Score, sample.gap)
+      : needlemanWunschWith(sample.seq1, sample.seq2, blosum62Score, sample.gap)
+    : sample.algorithm === 'local'
       ? smithWaterman(sample.seq1, sample.seq2, sample.match, sample.mismatch, sample.gap)
       : needlemanWunsch(sample.seq1, sample.seq2, sample.match, sample.mismatch, sample.gap);
 
@@ -100,8 +104,8 @@ export function initSampleLibrary({ onLoadSample } = {}) {
     badges.className = 'library-badges';
 
     const kindBadge = document.createElement('span');
-    kindBadge.className = 'badge badge-soon';
-    kindBadge.textContent = sample.kind;
+    kindBadge.className = sample.kind === 'protein' ? 'badge badge-protein' : 'badge badge-soon';
+    kindBadge.textContent = sample.kind === 'protein' ? 'Protein' : sample.kind;
 
     const algoBadge = document.createElement('span');
     if (sample.algorithm === 'both') {
@@ -127,11 +131,17 @@ export function initSampleLibrary({ onLoadSample } = {}) {
 
     const seqs = document.createElement('div');
     seqs.className = 'library-seqs';
-    seqs.append(createSequencePreview(sample.seq1), createSequencePreview(sample.seq2));
+    seqs.append(
+      createSequencePreview(sample.seq1, sample.kind),
+      createSequencePreview(sample.seq2, sample.kind)
+    );
 
     const scoring = document.createElement('p');
     scoring.className = 'library-scoring';
-    scoring.textContent = `Match ${sample.match} · Mismatch ${sample.mismatch} · Gap ${sample.gap}`;
+    scoring.textContent =
+      sample.kind === 'protein'
+        ? `${sample.matrix || 'BLOSUM62'}, gap ${sample.gap}`
+        : `Match ${sample.match} · Mismatch ${sample.mismatch} · Gap ${sample.gap}`;
 
     const metrics = document.createElement('div');
     metrics.className = 'library-metrics';

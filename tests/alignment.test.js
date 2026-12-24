@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { needlemanWunsch, smithWaterman, explainCell, compareAlignments } from '../alignment.js';
+import { blosum62Score } from '../blosum62.js';
 import { SAMPLES } from '../samples.js';
 
 test('needlemanWunsch: GATTACA vs GATACA (1, -1, -2) returns score 4', () => {
@@ -134,13 +135,16 @@ test('compareAlignments: GATTACA vs GATACA (1, -1, -2) equal scores', () => {
 test('compareAlignments: localScore >= globalScore for all global/local samples', () => {
   for (const sample of SAMPLES) {
     if (sample.algorithm === 'global' || sample.algorithm === 'local') {
-      const cmp = compareAlignments(
-        sample.seq1,
-        sample.seq2,
-        sample.match,
-        sample.mismatch,
-        sample.gap
-      );
+      const cmp =
+        sample.kind === 'protein'
+          ? compareAlignments(sample.seq1, sample.seq2, blosum62Score, sample.gap)
+          : compareAlignments(
+              sample.seq1,
+              sample.seq2,
+              sample.match,
+              sample.mismatch,
+              sample.gap
+            );
       assert.equal(cmp.summary.localAtLeastGlobal, true, `${sample.id} violated local >= global`);
     }
   }
