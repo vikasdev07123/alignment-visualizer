@@ -160,6 +160,10 @@ try {
       const rLib = await auditViewport(page, 'Sample Library', width, theme);
       if (rLib.hasOverflow) failures += 1;
 
+      await page.goto(`${BASE_URL}/#learn`, { waitUntil: 'networkidle' });
+      const rLearn = await auditViewport(page, 'Learn page', width, theme);
+      if (rLearn.hasOverflow) failures += 1;
+
       await page.goto(`${BASE_URL}/#analysis`, { waitUntil: 'networkidle' });
       const rEmpty = await auditViewport(page, 'New Analysis empty', width, theme);
       if (rEmpty.hasOverflow) failures += 1;

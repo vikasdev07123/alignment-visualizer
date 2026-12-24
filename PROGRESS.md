@@ -176,6 +176,14 @@ Entries are listed oldest first from `git log --oneline --reverse`:
     - Added 5 curated protein samples to `samples.js` (**Similar swap**, **Radical swap**, **Missing residue**, **Tag removed**, **Textbook pair**), updated `carousel.js` (**Protein** badge, `"BLOSUM62, gap -4"`, live BLOSUM62 scores) and `tests/samples.test.js` (`48/48` passing).
     - How to check it: Open **Sample Library** and browse to the 5 protein cards — verify live scores **47**, **42**, **41**, **Global 26, Local 54**, and **Global 12, Local 25**, and click **Load in analysis** to run any of them.
 
+43. **`d54343b` — Phase 19: Learn page shell**
+    - Added the `#learn` route, **Learn** nav link, `"How it works"` link on Home, `scaleX` reading-progress bar, sticky pill navigation with `IntersectionObserver` active-pill tracking, and 6 `<section>` containers with fade-up reveal.
+    - How to check it: Open **Learn**, scroll through the page, confirm the top progress bar fills smoothly, the active pill updates, and clicking a pill jumps to its section.
+
+44. **Phase 19: interactive Learn page widgets, tests and overflow check**
+    - Created pure `learn.js` (`scoreManual`, `gapPlacementScores`, `scoringExperiment`, `GLOSSARY`, `buildQuiz`), `learn-ui.js` (`initLearnWidgets` for all 6 sections: **Align by hand**, compact embedded **GAT vs GT** step player, **Scoring experiment**, **BLOSUM62 substitution explorer**, 10-term **Glossary**, and 5-question computed **Quick quiz**), and `tests/learn.test.js` (`54/54` passing). Added `#learn` to `scripts/check-overflow.mjs`.
+    - How to check it: Open **Learn**, move the gap slider on `GATTACA` vs `GATACA` to reach score `4`, play the `GAT` vs `GT` step demo, drag the **Gap** slider in Section 3 to watch gaps appear/disappear, test `I to L` / `I to D` / `W to W` in Section 4, read the glossary, and complete the 5-question quiz.
+
 ## Files
 
 - `index.html` — Page structure and semantic markup: pre-paint theme script, background canvas, sticky nav with theme toggle, Home hero with live preview card and 4 tiles, New Analysis tool with example chips, sequence textareas with preview divs and legend, scoring inputs, algorithm dropdown, **Align** button, and `#result-area`.
@@ -196,6 +204,9 @@ Entries are listed oldest first from `git log --oneline --reverse`:
 - `tests/samples.test.js` — Validation and algorithm smoke tests for `samples.js`.
 - `tests/sequences.test.js` — Unit tests for `parseFasta`, `detectType`, `validateForAlignment`, and converters.
 - `tests/export.test.js` — Unit tests for `csvEscape`, `buildTextReport`, `buildSummaryCsv`, and `buildMatrixCsv`.
+- `learn.js` — Pure logic for the Learn page (`scoreManual`, `gapPlacementScores`, `scoringExperiment`, `GLOSSARY`, `buildQuiz`).
+- `learn-ui.js` — DOM widgets for the 6 interactive Learn page sections (`initLearnWidgets`).
+- `tests/learn.test.js` — Unit tests for `learn.js`.
 - `background.js` — Ambient canvas animation module: exports `initBackground()`, `updateBackground(seq1, seq2)`, and `pulseBackground(bases)` using CSS variable colors, `requestAnimationFrame`, `devicePixelRatio` cap, `document.hidden` pause, and reduced-motion support.
 - `package.json` / `package-lock.json` — Vite project configuration and locked dev dependency (`vite`).
 - `.gitignore` — Excludes `node_modules`, `dist`, logs, and editor files from Git.
@@ -243,7 +254,7 @@ Tracking the 10 transitions from the reel:
 - [ ] Release (README, accessibility check, GitHub, deploy)
 - [x] E FASTA upload and export
 - [x] F protein and BLOSUM62
-- [ ] G Learn Algorithms page
+- [x] G Learn Algorithms page
 
 ## How to Run
 

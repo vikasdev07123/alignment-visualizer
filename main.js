@@ -32,6 +32,7 @@ import {
   buildMatrixCsv,
 } from './export.js';
 import { attachMatrixScaler } from './matrix-scale.js';
+import { initLearnWidgets } from './learn-ui.js';
 
 const VALID_BASES = new Set(['A', 'T', 'G', 'C', 'U']);
 const SCRAMBLE_CHARS = ['A', 'T', 'G', 'C'];
@@ -3304,6 +3305,7 @@ function initApp() {
   initBackground();
   initHistorySection();
   initLearnShell();
+  initLearnWidgets({ renderOdometer });
   initTypeSelector();
   initFastaInputs();
   initSampleLibrary({
