@@ -16,6 +16,12 @@ import {
 } from './history.js';
 import { SAMPLES } from './samples.js';
 import { initSampleLibrary } from './carousel.js';
+import {
+  parseFasta,
+  detectType,
+  validateForAlignment,
+  convertToDna,
+} from './sequences.js';
 
 const VALID_BASES = new Set(['A', 'T', 'G', 'C', 'U']);
 const SCRAMBLE_CHARS = ['A', 'T', 'G', 'C'];
@@ -1505,6 +1511,41 @@ function renderCompareView(resultArea, seq1, seq2, match, mismatch, gap) {
   });
 }
 
+function renderValidationWarnings(validation) {
+  const host = document.getElementById('validation-warnings');
+  if (!host) {
+    return;
+  }
+
+  host.innerHTML = '';
+  if (!validation || validation.warnings.length === 0) {
+    host.hidden = true;
+    return;
+  }
+
+  const text = document.createElement('span');
+  text.textContent = validation.warnings.join(' ');
+  host.appendChild(text);
+
+  if (validation.canConvert) {
+    const convertBtn = document.createElement('button');
+    convertBtn.type = 'button';
+    convertBtn.className = 'secondary-btn';
+    convertBtn.textContent = 'Convert both to DNA';
+    convertBtn.addEventListener('click', () => {
+      const seq1Input = document.getElementById('seq1');
+      const seq2Input = document.getElementById('seq2');
+      if (seq1Input) seq1Input.value = convertToDna(seq1Input.value);
+      if (seq2Input) seq2Input.value = convertToDna(seq2Input.value);
+      syncPreviewsAndBackground();
+      host.hidden = true;
+    });
+    host.appendChild(convertBtn);
+  }
+
+  host.hidden = false;
+}
+
 function handleAlignClick() {
   const seq1Input = document.getElementById('seq1');
   const seq2Input = document.getElementById('seq2');
@@ -1529,8 +1570,11 @@ function handleAlignClick() {
   playerState = null;
   clearDecodeTimers();
 
-  if (!seq1 || !seq2) {
-    showResultMessage('Please enter both Sequence 1 and Sequence 2 before aligning.', true);
+  const validation = validateForAlignment(seq1, seq2);
+  renderValidationWarnings(validation);
+
+  if (!validation.ok) {
+    showResultMessage(validation.errors.join(' '), true);
     return;
   }
 
