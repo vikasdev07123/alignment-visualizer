@@ -1,10 +1,14 @@
 # Alignment Visualizer
 
+[![CI](https://github.com/vikasdev07123/alignment-visualizer/actions/workflows/ci.yml/badge.svg)](https://github.com/vikasdev07123/alignment-visualizer/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+[![Live demo](https://img.shields.io/badge/Live%20demo-Vercel-1D4ED8)](https://alignment-visualizer.vercel.app)
+
 An interactive sequence alignment visualizer for Needleman-Wunsch (global) and Smith-Waterman (local) dynamic programming built with plain HTML, CSS, vanilla JavaScript, and Vite.
 
 ## Live demo
 
-Link coming after deployment.
+[https://alignment-visualizer.vercel.app](https://alignment-visualizer.vercel.app)
 
 ## Features
 

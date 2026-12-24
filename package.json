@@ -2,6 +2,14 @@
   "name": "alignment-visualizer",
   "version": "1.0.0",
   "license": "MIT",
+  "homepage": "https://alignment-visualizer.vercel.app",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/vikasdev07123/alignment-visualizer.git"
+  },
+  "bugs": {
+    "url": "https://github.com/vikasdev07123/alignment-visualizer/issues"
+  },
   "description": "Interactive sequence alignment visualizer for Needleman-Wunsch (global) and Smith-Waterman (local) built with plain HTML, CSS, JavaScript, and Vite.",
   "keywords": [
     "bioinformatics",

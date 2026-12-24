@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://alignment-visualizer.vercel.app/sitemap.xml
