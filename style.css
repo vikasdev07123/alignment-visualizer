@@ -269,6 +269,7 @@
 *::before,
 *::after {
   box-sizing: border-box;
+  -webkit-tap-highlight-color: transparent;
 }
 
 html {
@@ -4201,6 +4202,90 @@ svg {
   .hand-actions button {
     width: 100%;
     justify-content: center;
+  }
+}
+
+/* Phone-only sticky Align action bar on New Analysis */
+.mobile-action-bar {
+  display: none;
+}
+
+@media (max-width: 600px) {
+  main {
+    padding-left: 16px;
+    padding-right: 16px;
+  }
+
+  #page-analysis {
+    padding-bottom: calc(var(--sticky-bar-h, 0px) + 16px);
+  }
+
+  #page-analysis > section,
+  .learn-section {
+    padding: 16px;
+  }
+
+  #page-analysis,
+  #page-learn,
+  #page-home {
+    gap: 20px;
+  }
+
+  .feature-tiles {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.7rem;
+  }
+
+  .feature-tile {
+    padding: 0.9rem;
+  }
+
+  .mobile-action-bar {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 30;
+    display: flex;
+    flex-direction: column;
+    gap: 0.4rem;
+    padding: 0.65rem 16px calc(0.65rem + env(safe-area-inset-bottom));
+    background-color: color-mix(in srgb, var(--bg-card) 92%, transparent);
+    backdrop-filter: blur(12px);
+    border-top: 1px solid var(--border-subtle);
+    box-shadow: 0 -6px 20px rgba(15, 23, 42, 0.08);
+    transform: translateY(0);
+    transition: transform 200ms ease, opacity 200ms ease;
+  }
+
+  .mobile-action-bar.is-hidden {
+    transform: translateY(110%);
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  .mobile-action-summary {
+    font-size: 0.8rem;
+    font-weight: 600;
+    color: var(--text-muted);
+    text-align: center;
+  }
+
+  .mobile-align-btn {
+    width: 100%;
+    min-height: 44px;
+    justify-content: center;
+  }
+
+  .toast-stack {
+    bottom: calc(var(--sticky-bar-h, 0px) + 12px + env(safe-area-inset-bottom));
+  }
+
+  .example-chip,
+  .secondary-btn,
+  .player-btn,
+  .seg-btn {
+    min-height: 44px;
   }
 }
 

@@ -3745,6 +3745,84 @@ function initLearnShell() {
   }
 }
 
+function initMobileActionBar() {
+  const bar = document.getElementById('mobile-action-bar');
+  const alignBtn = document.getElementById('mobile-align-btn');
+  const summaryEl = document.getElementById('mobile-action-summary');
+  const algoSelect = document.getElementById('algorithm');
+  const resultArea = document.getElementById('result-area');
+  const analysisPage = document.getElementById('page-analysis');
+  if (!bar || !alignBtn || !summaryEl || !algoSelect || !analysisPage) return;
+
+  let inputFocused = false;
+  let resultsVisible = false;
+
+  const updateSummary = () => {
+    const typeLabel =
+      selectedTypeOption === 'auto'
+        ? 'Auto'
+        : selectedTypeOption === 'protein'
+          ? 'Protein'
+          : selectedTypeOption;
+    const algoLabel =
+      algoSelect.value === 'sw' ? 'Local' : algoSelect.value === 'both' ? 'Compare' : 'Global';
+    summaryEl.textContent = `${typeLabel} · ${algoLabel}`;
+  };
+
+  const syncBar = () => {
+    const isPhone = window.innerWidth <= 600;
+    const onAnalysis = !analysisPage.hidden;
+    const shouldHide = !isPhone || !onAnalysis || inputFocused || resultsVisible;
+    bar.classList.toggle('is-hidden', shouldHide);
+
+    const h = !shouldHide ? Math.ceil(bar.getBoundingClientRect().height) : 0;
+    document.documentElement.style.setProperty('--sticky-bar-h', `${h}px`);
+  };
+
+  alignBtn.addEventListener('click', () => {
+    const mainAlignBtn = document.getElementById('align-btn');
+    if (mainAlignBtn) mainAlignBtn.click();
+  });
+
+  algoSelect.addEventListener('change', updateSummary);
+  document.querySelectorAll('#seq-type-group .seg-btn').forEach((btn) => {
+    btn.addEventListener('click', () => setTimeout(updateSummary, 0));
+  });
+
+  analysisPage.addEventListener('focusin', (e) => {
+    const tag = e.target && e.target.tagName ? e.target.tagName.toLowerCase() : '';
+    if (tag === 'textarea' || (tag === 'input' && e.target.type !== 'file')) {
+      inputFocused = true;
+      syncBar();
+    }
+  });
+
+  analysisPage.addEventListener('focusout', () => {
+    setTimeout(() => {
+      const ae = document.activeElement;
+      const tag = ae && ae.tagName ? ae.tagName.toLowerCase() : '';
+      inputFocused = tag === 'textarea' || (tag === 'input' && ae.type !== 'file');
+      syncBar();
+    }, 60);
+  });
+
+  if (resultArea && 'IntersectionObserver' in window) {
+    const obs = new IntersectionObserver(
+      (entries) => {
+        resultsVisible = entries.some((entry) => entry.isIntersecting && resultArea.children.length > 0);
+        syncBar();
+      },
+      { threshold: 0.25 }
+    );
+    obs.observe(resultArea);
+  }
+
+  window.addEventListener('hashchange', () => setTimeout(syncBar, 0));
+  window.addEventListener('resize', syncBar, { passive: true });
+  updateSummary();
+  syncBar();
+}
+
 function initApp() {
   const seq1 = document.getElementById('seq1');
   const seq2 = document.getElementById('seq2');
@@ -3761,6 +3839,7 @@ function initApp() {
   }
   initAccentPicker();
   initMobileDrawerAndHeader();
+  initMobileActionBar();
 
   initHeroPreview();
   initBackground();
