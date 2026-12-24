@@ -2335,6 +2335,28 @@ select:focus {
 
 .alignment-actions {
   margin-top: 0.9rem;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.55rem;
+}
+
+.export-group {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.55rem;
+}
+
+.compare-export-bar {
+  margin-top: 1.25rem;
+  padding-top: 1rem;
+  border-top: 1px solid var(--border-subtle);
+}
+
+.secondary-btn:disabled {
+  opacity: 0.48;
+  cursor: not-allowed;
 }
 
 .secondary-btn {

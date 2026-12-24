@@ -22,6 +22,11 @@ import {
   validateForAlignment,
   convertToDna,
 } from './sequences.js';
+import {
+  buildTextReport,
+  buildSummaryCsv,
+  buildMatrixCsv,
+} from './export.js';
 
 const VALID_BASES = new Set(['A', 'T', 'G', 'C', 'U']);
 const SCRAMBLE_CHARS = ['A', 'T', 'G', 'C'];
@@ -664,7 +669,19 @@ function renderStepState(index) {
           }
         },
         positionsText,
-        state.alignmentHost
+        state.alignmentHost,
+        {
+          algorithm: state.mode,
+          seq1: state.seq1,
+          seq2: state.seq2,
+          id1: sequenceRecords[1]?.id || 'sequence_1',
+          id2: sequenceRecords[2]?.id || 'sequence_2',
+          match: state.match,
+          mismatch: state.mismatch,
+          gap: state.gap,
+          result: state.result,
+        },
+        false
       );
     }
   } else if (state.lastRenderedDone) {
@@ -1261,13 +1278,113 @@ function renderStatCards(score, stats) {
   return { grid, scoreValueEl };
 }
 
+function triggerTextDownload(filename, content, mimeType) {
+  const blob = new Blob([content], { type: mimeType });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = filename;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+function createExportButtons(exportData, matrixHidden = false) {
+  const group = document.createElement('div');
+  group.className = 'export-group';
+  group.setAttribute('role', 'group');
+  group.setAttribute('aria-label', 'Export alignment');
+
+  const dateStamp = new Date().toISOString().slice(0, 10);
+  const modeTag = exportData.algorithm;
+
+  const reportBtn = document.createElement('button');
+  reportBtn.type = 'button';
+  reportBtn.className = 'secondary-btn';
+  reportBtn.textContent = 'Download report (.txt)';
+  reportBtn.addEventListener('click', () => {
+    const text = buildTextReport({ ...exportData, date: dateStamp });
+    triggerTextDownload(`alignment-${modeTag}-${dateStamp}.txt`, text, 'text/plain;charset=utf-8');
+    showToast({
+      type: 'success',
+      title: 'Report downloaded',
+      message: `Saved alignment-${modeTag}-${dateStamp}.txt`,
+    });
+  });
+
+  const summaryBtn = document.createElement('button');
+  summaryBtn.type = 'button';
+  summaryBtn.className = 'secondary-btn';
+  summaryBtn.textContent = 'Download summary (.csv)';
+  summaryBtn.addEventListener('click', () => {
+    const csv = buildSummaryCsv(exportData);
+    triggerTextDownload(`alignment-${modeTag}-summary-${dateStamp}.csv`, csv, 'text/csv;charset=utf-8');
+    showToast({
+      type: 'success',
+      title: 'Report downloaded',
+      message: `Saved alignment-${modeTag}-summary-${dateStamp}.csv`,
+    });
+  });
+
+  const matrixBtn = document.createElement('button');
+  matrixBtn.type = 'button';
+  matrixBtn.className = 'secondary-btn';
+  matrixBtn.textContent = 'Download matrix (.csv)';
+
+  if (matrixHidden) {
+    matrixBtn.disabled = true;
+    matrixBtn.title = 'Matrix is hidden for long sequences.';
+  } else {
+    matrixBtn.addEventListener('click', () => {
+      if (exportData.algorithm === 'compare' && exportData.globalResult && exportData.localResult) {
+        const gCsv = buildMatrixCsv({
+          seq1: exportData.seq1,
+          seq2: exportData.seq2,
+          matrix: exportData.globalResult.matrix,
+        });
+        triggerTextDownload(`alignment-global-matrix-${dateStamp}.csv`, gCsv, 'text/csv;charset=utf-8');
+
+        if (exportData.localResult.score > 0) {
+          const lCsv = buildMatrixCsv({
+            seq1: exportData.seq1,
+            seq2: exportData.seq2,
+            matrix: exportData.localResult.matrix,
+          });
+          setTimeout(() => {
+            triggerTextDownload(`alignment-local-matrix-${dateStamp}.csv`, lCsv, 'text/csv;charset=utf-8');
+          }, 120);
+        }
+      } else if (exportData.result) {
+        const mCsv = buildMatrixCsv({
+          seq1: exportData.seq1,
+          seq2: exportData.seq2,
+          matrix: exportData.result.matrix,
+        });
+        triggerTextDownload(`alignment-${modeTag}-matrix-${dateStamp}.csv`, mCsv, 'text/csv;charset=utf-8');
+      }
+
+      showToast({
+        type: 'success',
+        title: 'Report downloaded',
+        message: 'Scoring matrix CSV saved.',
+      });
+    });
+  }
+
+  group.append(reportBtn, summaryBtn, matrixBtn);
+  return group;
+}
+
 function renderAlignment(
   alignedSeq1,
   alignedSeq2,
   waveDelayMs = 1800,
   onRevealComplete = null,
   positionsText = '',
-  targetContainer = null
+  targetContainer = null,
+  exportData = null,
+  matrixHidden = false
 ) {
   const resultArea = targetContainer || document.getElementById('result-area');
   if (!resultArea) {
@@ -1382,6 +1499,9 @@ function renderAlignment(
   copyBtn.addEventListener('click', () => copyAlignmentText(alignedSeq1, alignedSeq2));
 
   actions.appendChild(copyBtn);
+  if (exportData) {
+    actions.appendChild(createExportButtons(exportData, matrixHidden));
+  }
   container.appendChild(actions);
 
   resultArea.appendChild(container);
@@ -1802,6 +1922,27 @@ function renderCompareView(resultArea, seq1, seq2, match, mismatch, gap) {
   grid.append(globalPanel.panel, localPanel.panel);
   resultArea.appendChild(grid);
 
+  const exportBar = document.createElement('div');
+  exportBar.className = 'alignment-actions compare-export-bar';
+  exportBar.appendChild(
+    createExportButtons(
+      {
+        algorithm: 'compare',
+        seq1,
+        seq2,
+        id1: sequenceRecords[1]?.id || 'sequence_1',
+        id2: sequenceRecords[2]?.id || 'sequence_2',
+        match,
+        mismatch,
+        gap,
+        globalResult: global,
+        localResult: local,
+      },
+      hideMatrices
+    )
+  );
+  resultArea.appendChild(exportBar);
+
   if (globalPanel.scoreValueEl) {
     renderOdometer(globalPanel.scoreValueEl, globalPanel.score);
   }
@@ -1949,7 +2090,19 @@ function handleAlignClick() {
         });
       },
       positionsText,
-      alignmentHost
+      alignmentHost,
+      {
+        algorithm: mode,
+        seq1,
+        seq2,
+        id1: sequenceRecords[1]?.id || 'sequence_1',
+        id2: sequenceRecords[2]?.id || 'sequence_2',
+        match,
+        mismatch,
+        gap,
+        result,
+      },
+      true
     );
     return;
   }

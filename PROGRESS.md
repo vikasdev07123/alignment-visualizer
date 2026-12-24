@@ -144,6 +144,18 @@ Entries are listed oldest first from `git log --oneline --reverse`:
     - Verified clean production build (`npm run build` + `npm run preview`, HTTP 200), completed accessibility and metadata pass (skip-to-content link, `#main-content`, dark danger contrast fixed from `2.69:1` to `6.29:1`, DNA SVG favicon, meta description, Open Graph tags, dual `theme-color` meta tags), added `README.md` and MIT `LICENSE` (Vikas), and updated `package.json` to version `0.2.0`.
     - How to check it: Run `npm test` (24/24 pass) and `npm run build` (clean bundle); preview `dist/` with `npm run preview`, press `Tab` on load to reveal **Skip to main content**, check the DNA favicon in the tab, and review `README.md` and `LICENSE`.
 
+35. **`b2423bf` — Phase 17: sequence parsing and validation with tests**
+    - Created `sequences.js` (`MAX_LENGTH = 2000`, `parseFasta`, `detectType`, `validateForAlignment`, `convertToDna`, `convertToRna`), wired validation into **Align** (inline errors, warning banner with **Convert both to DNA** above the button), and added 13 unit tests in `tests/sequences.test.js` (`37/37` passing).
+    - How to check it: Paste `GATTACA` and `GAUUACA` and click **Align** — a yellow warning banner appears above **Align** with **Convert both to DNA**; try `MKTVRQ` to see `"Protein sequences are not supported yet"`.
+
+36. **`198661e` — Phase 17: FASTA upload and long alignment view**
+    - Added **Load FASTA file** buttons (`.fasta,.fa,.fna,.txt`), drag-and-drop highlighting, `>1 MB` rejection, multi-record `<dialog>` picker with radio list, record metadata captions with clear `(×)` button, paste detection for `>` headers, privacy note, long-sequence matrix skipping (`len1 * len2 > 2500`), wrapped 60-column colored block alignment view (`> 120` columns), and updated the Home tiles (**FASTA upload** Ready, **Reports and export** Ready).
+    - How to check it: Click **Load FASTA file** or drop/paste a FASTA file into either box (multi-record files open the picker dialog); check the metadata caption below the box and the `"Loaded X (N letters)"` toast.
+
+37. **Phase 17: export report and CSV**
+    - Created pure `export.js` (`csvEscape` with formula-injection protection, `buildTextReport`, `buildSummaryCsv`, `buildMatrixCsv`), added the **Export** button group (**Download report (.txt)**, **Download summary (.csv)**, **Download matrix (.csv)** disabled when hidden) with Blob downloads, compare-mode dual-matrix downloads, `"Report downloaded"` toast, and 5 unit tests in `tests/export.test.js` (`42/42` passing).
+    - How to check it: Run an alignment and click **Download report (.txt)**, **Download summary (.csv)**, and **Download matrix (.csv)** — each downloads immediately with the dated filename and a checkmark toast.
+
 ## Files
 
 - `index.html` — Page structure and semantic markup: pre-paint theme script, background canvas, sticky nav with theme toggle, Home hero with live preview card and 4 tiles, New Analysis tool with example chips, sequence textareas with preview divs and legend, scoring inputs, algorithm dropdown, **Align** button, and `#result-area`.
@@ -155,9 +167,13 @@ Entries are listed oldest first from `git log --oneline --reverse`:
 - `history.js` — Recent analyses storage module: exports `loadHistory`, `addEntry`, `removeEntry`, `restoreEntry`, and `clearHistory` with versioned JSON, deduplication, 20-item cap, and in-memory fallback.
 - `samples.js` — Shared single source of truth exporting 8 curated DNA/RNA alignment examples used by both **New Analysis** chips and **Sample Library**.
 - `carousel.js` — Sample Library 3D depth carousel module with live computed scores/identity, keyboard/ARIA accessibility, and pointer-event drag with lift.
-- `tests/alignment.test.js` — Unit tests for `needlemanWunsch`, `smithWaterman`, and `explainCell` run with `npm test` (`node --test`).
+- `sequences.js` — FASTA parsing, sequence type detection, DNA/RNA conversion, and alignment validation (`MAX_LENGTH = 2000`).
+- `export.js` — Pure report and CSV export builders with spreadsheet formula-injection protection (`csvEscape`, `buildTextReport`, `buildSummaryCsv`, `buildMatrixCsv`).
+- `tests/alignment.test.js` — Unit tests for `needlemanWunsch`, `smithWaterman`, `explainCell`, and `compareAlignments`.
 - `tests/history.test.js` — Unit tests for `history.js` using a fake in-memory storage.
 - `tests/samples.test.js` — Validation and algorithm smoke tests for `samples.js`.
+- `tests/sequences.test.js` — Unit tests for `parseFasta`, `detectType`, `validateForAlignment`, and converters.
+- `tests/export.test.js` — Unit tests for `csvEscape`, `buildTextReport`, `buildSummaryCsv`, and `buildMatrixCsv`.
 - `background.js` — Ambient canvas animation module: exports `initBackground()`, `updateBackground(seq1, seq2)`, and `pulseBackground(bases)` using CSS variable colors, `requestAnimationFrame`, `devicePixelRatio` cap, `document.hidden` pause, and reduced-motion support.
 - `package.json` / `package-lock.json` — Vite project configuration and locked dev dependency (`vite`).
 - `.gitignore` — Excludes `node_modules`, `dist`, logs, and editor files from Git.
@@ -166,10 +182,8 @@ Entries are listed oldest first from `git log --oneline --reverse`:
 
 ## Known Limits
 
+- **Nucleotides only (A, C, G, T, U); maximum 2000 letters per sequence; IUPAC ambiguity codes such as N are not supported yet.**
 - **Compare runs are not saved in history**: only single global and local runs are stored in `localStorage`.
-- **No FASTA upload**: sequences must be pasted or typed into the textareas (or loaded from the built-in examples).
-- **No file export**: alignments can be copied to clipboard, but cannot be downloaded as files yet.
-- **DNA and RNA letters only**: preview validation accepts only `A`, `T`, `G`, `C`, and `U` (no protein sequences or BLOSUM62 yet).
 - **Unused Vite starter files**: `src/main.js` and `src/style.css` remain from the initial scaffold and are not imported.
 - **Manual visual check / Lighthouse pending**: headless Chrome / remote debugging was unavailable in this environment, so please run a quick visual check across both themes and Lighthouse in Chrome DevTools.
 
@@ -198,13 +212,13 @@ Tracking the 10 transitions from the reel:
 - [x] Recent analyses saved in the browser
 - [x] Sample library (one-click example chips)
 - [x] Global vs local comparison
-- [ ] FASTA upload and export
+- [x] FASTA upload and export
 - [ ] Protein and BLOSUM62
 - [x] README, tests, GitHub and deploy (README and tests done; GitHub/deploy pending)
 - [x] C2 Sample Library page (carousel depth, drag lift)
 - [x] D global vs local side by side
 - [ ] Release (README, accessibility check, GitHub, deploy)
-- [ ] E FASTA upload and export
+- [x] E FASTA upload and export
 - [ ] F protein and BLOSUM62
 - [ ] G Learn Algorithms page
 
