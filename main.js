@@ -34,6 +34,7 @@ import {
 import { attachMatrixScaler } from './matrix-scale.js';
 import { initLearnWidgets } from './learn-ui.js';
 import { ACCENTS, ACCENT_IDS, DEFAULT_ACCENT_ID, getAccentById } from './accents.js';
+import { encodeAnalysis, decodeAnalysis } from './share.js';
 
 const VALID_BASES = new Set(['A', 'T', 'G', 'C', 'U']);
 const SCRAMBLE_CHARS = ['A', 'T', 'G', 'C'];
@@ -1572,6 +1573,31 @@ function triggerTextDownload(filename, content, mimeType) {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
+async function copyText(text) {
+  if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+    try {
+      await navigator.clipboard.writeText(text);
+      return true;
+    } catch {
+      // Fall through to execCommand fallback.
+    }
+  }
+  try {
+    const ta = document.createElement('textarea');
+    ta.value = text;
+    ta.setAttribute('readonly', '');
+    ta.style.position = 'fixed';
+    ta.style.opacity = '0';
+    document.body.appendChild(ta);
+    ta.select();
+    const ok = document.execCommand('copy');
+    ta.remove();
+    return ok;
+  } catch {
+    return false;
+  }
+}
+
 function createExportButtons(exportData, matrixHidden = false) {
   const group = document.createElement('div');
   group.className = 'export-group';
@@ -1654,7 +1680,52 @@ function createExportButtons(exportData, matrixHidden = false) {
     });
   }
 
-  group.append(reportBtn, summaryBtn, matrixBtn);
+  const shareBtn = document.createElement('button');
+  shareBtn.type = 'button';
+  shareBtn.className = 'secondary-btn';
+  shareBtn.textContent = 'Share';
+  shareBtn.addEventListener('click', async () => {
+    const query = encodeAnalysis({
+      seq1: exportData.seq1,
+      seq2: exportData.seq2,
+      algorithm: exportData.algorithm,
+      typeOption: selectedTypeOption,
+      match: exportData.match,
+      mismatch: exportData.mismatch,
+      gap: exportData.gap,
+    });
+    const url = `${location.origin}${location.pathname}?${query}#analysis`;
+    if (url.length > 2000) {
+      showToast({
+        type: 'error',
+        title: 'Sequences too long',
+        message: 'These sequences are too long to share by link.',
+      });
+      return;
+    }
+
+    if (navigator.share) {
+      try {
+        await navigator.share({
+          title: 'Alignment Visualizer',
+          text: 'Check out this sequence alignment',
+          url,
+        });
+        return;
+      } catch (err) {
+        if (err && err.name === 'AbortError') return;
+      }
+    }
+
+    const copied = await copyText(url);
+    showToast(
+      copied
+        ? { type: 'success', title: 'Link copied', message: 'Share URL copied to clipboard.' }
+        : { type: 'error', title: 'Copy failed', message: 'Could not copy the share link.' }
+    );
+  });
+
+  group.append(reportBtn, summaryBtn, matrixBtn, shareBtn);
   return group;
 }
 
@@ -3868,6 +3939,54 @@ function initApp() {
 
   navigateToRoute(false);
   syncPreviewsAndBackground();
+
+  // Check for shared analysis parameters in the URL query string
+  if (location.search && location.search.length > 1) {
+    const decoded = decodeAnalysis(location.search);
+    if (!decoded.ok) {
+      showToast({
+        type: 'error',
+        title: 'Invalid link',
+        message: 'That link is not valid',
+      });
+    } else {
+      const s = decoded.state;
+      const validation = validateForAlignment(s.seq1, s.seq2, s.typeOption);
+      if (!validation.ok) {
+        showToast({
+          type: 'error',
+          title: 'Invalid link',
+          message: 'That link is not valid',
+        });
+      } else {
+        setSequenceTypeOption(s.typeOption);
+        seq1.value = s.seq1;
+        seq2.value = s.seq2;
+        const matchEl = document.getElementById('match');
+        const mismatchEl = document.getElementById('mismatch');
+        const gapEl = document.getElementById('gap');
+        const algoEl = document.getElementById('algorithm');
+        if (matchEl) matchEl.value = String(s.match);
+        if (mismatchEl) mismatchEl.value = String(s.mismatch);
+        if (gapEl) {
+          gapEl.value = String(s.gap);
+          gapEditedByUser = true;
+        }
+        if (algoEl) {
+          algoEl.value = s.algorithm === 'local' ? 'sw' : s.algorithm === 'both' ? 'both' : 'nw';
+        }
+        syncPreviewsAndBackground();
+        location.hash = '#analysis';
+        navigateToRoute(false);
+        handleAlignClick();
+        showToast({
+          type: 'info',
+          title: 'Shared analysis loaded',
+          message: 'Loaded sequences and settings from the link.',
+        });
+      }
+    }
+  }
 }
 
 if (document.readyState === 'loading') {
