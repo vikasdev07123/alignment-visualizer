@@ -57,6 +57,7 @@
         </a>
         <div class="nav-links">
           <a href="#home" data-route="home">Home</a>
+          <a href="#learn" data-route="learn">Learn</a>
           <a href="#library" data-route="library">Sample Library</a>
           <a href="#analysis" data-route="analysis">New Analysis</a>
           <button
@@ -92,13 +93,16 @@
               Sequence alignment, <span class="text-gradient">made visible</span>.
             </h1>
             <p class="hero-subtitle">Watch the matrix fill and the optimal path emerge.</p>
-            <a class="cta-btn" href="#analysis">
-              <span>Start New Analysis</span>
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                <line x1="5" y1="12" x2="19" y2="12" />
-                <polyline points="12 5 19 12 12 19" />
-              </svg>
-            </a>
+            <div class="hero-actions">
+              <a class="cta-btn" href="#analysis">
+                <span>Start New Analysis</span>
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <line x1="5" y1="12" x2="19" y2="12" />
+                  <polyline points="12 5 19 12 12 19" />
+                </svg>
+              </a>
+              <a class="hero-secondary-link" href="#learn">How it works</a>
+            </div>
           </div>
 
           <div class="hero-preview-column">
@@ -182,16 +186,75 @@
 
           <div id="history-empty" class="history-empty" hidden>
             <p>Your completed alignments will appear here for quick replay.</p>
-            <a class="cta-btn" href="#analysis">
-              <span>Start New Analysis</span>
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                <line x1="5" y1="12" x2="19" y2="12" />
-                <polyline points="12 5 19 12 12 19" />
-              </svg>
-            </a>
+            <div class="hero-actions">
+              <a class="cta-btn" href="#analysis">
+                <span>Start New Analysis</span>
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <line x1="5" y1="12" x2="19" y2="12" />
+                  <polyline points="12 5 19 12 12 19" />
+                </svg>
+              </a>
+              <a class="hero-secondary-link" href="#learn">How it works</a>
+            </div>
           </div>
 
           <ul id="history-list" class="history-list"></ul>
+        </section>
+      </section>
+
+      <section id="page-learn" data-page="learn" hidden>
+        <div class="reading-progress-track" aria-hidden="true">
+          <div id="reading-progress-bar" class="reading-progress-bar"></div>
+        </div>
+
+        <div class="analysis-intro">
+          <h1 id="learn-heading" tabindex="-1">How sequence alignment works</h1>
+          <p>Six short interactive steps from placing a gap by hand to comparing proteins.</p>
+        </div>
+
+        <nav class="learn-pill-nav" aria-label="Learn sections">
+          <a href="#learn-hand" data-section="learn-hand" class="learn-pill is-active">1. Align by hand</a>
+          <a href="#learn-matrix" data-section="learn-matrix" class="learn-pill">2. Watch the matrix fill</a>
+          <a href="#learn-scoring" data-section="learn-scoring" class="learn-pill">3. Change the scoring</a>
+          <a href="#learn-swaps" data-section="learn-swaps" class="learn-pill">4. Not all swaps are equal</a>
+          <a href="#learn-glossary" data-section="learn-glossary" class="learn-pill">5. Glossary</a>
+          <a href="#learn-quiz" data-section="learn-quiz" class="learn-pill">6. Quick quiz</a>
+        </nav>
+
+        <section id="learn-hand" class="learn-section" aria-labelledby="learn-hand-title">
+          <h2 id="learn-hand-title">1. Align by hand</h2>
+          <p class="learn-copy">Slide the gap along the bottom sequence to maximize the score. Every match scores +1, mismatch -1, and gap -2.</p>
+          <div id="learn-hand-widget" class="learn-widget"></div>
+        </section>
+
+        <section id="learn-matrix" class="learn-section" aria-labelledby="learn-matrix-title">
+          <h2 id="learn-matrix-title">2. Watch the matrix fill</h2>
+          <p class="learn-copy">Press Play to watch dynamic programming solve <code>GAT</code> vs <code>GT</code> one cell at a time.</p>
+          <div id="learn-matrix-widget" class="learn-widget learn-matrix-compact"></div>
+        </section>
+
+        <section id="learn-scoring" class="learn-section" aria-labelledby="learn-scoring-title">
+          <h2 id="learn-scoring-title">3. Change the scoring</h2>
+          <p class="learn-copy">Move the mismatch and gap sliders to see how the optimal alignment changes for <code>ATGCATGC</code> vs <code>ATGGCATC</code>.</p>
+          <div id="learn-scoring-widget" class="learn-widget"></div>
+        </section>
+
+        <section id="learn-swaps" class="learn-section" aria-labelledby="learn-swaps-title">
+          <h2 id="learn-swaps-title">4. Not all swaps are equal</h2>
+          <p class="learn-copy">In proteins, some amino-acid swaps are conservative and score positively in BLOSUM62.</p>
+          <div id="learn-swaps-widget" class="learn-widget"></div>
+        </section>
+
+        <section id="learn-glossary" class="learn-section" aria-labelledby="learn-glossary-title">
+          <h2 id="learn-glossary-title">5. Glossary</h2>
+          <p class="learn-copy">Ten key terms explained in a single line each.</p>
+          <div id="learn-glossary-widget" class="learn-widget"></div>
+        </section>
+
+        <section id="learn-quiz" class="learn-section" aria-labelledby="learn-quiz-title">
+          <h2 id="learn-quiz-title">6. Quick quiz</h2>
+          <p class="learn-copy">Test your intuition with five quick questions computed from the live algorithms.</p>
+          <div id="learn-quiz-widget" class="learn-widget"></div>
         </section>
       </section>
 

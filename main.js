@@ -2606,6 +2606,7 @@ function syncPreviewsAndBackground() {
 
 const ROUTES = {
   home: 'Alignment Visualizer — Home',
+  learn: 'Learn - Alignment Visualizer',
   library: 'Alignment Visualizer — Sample Library',
   analysis: 'Alignment Visualizer — New Analysis',
 };
@@ -3202,6 +3203,88 @@ function initHistorySection() {
   setInterval(refreshRelativeTimes, 60000);
 }
 
+function initLearnShell() {
+  const learnPage = document.getElementById('page-learn');
+  const progressBar = document.getElementById('reading-progress-bar');
+  const pillNav = learnPage ? learnPage.querySelector('.learn-pill-nav') : null;
+  if (!learnPage || !pillNav) return;
+
+  const pills = [...pillNav.querySelectorAll('.learn-pill[data-section]')];
+  const sections = [...learnPage.querySelectorAll('.learn-section[id]')];
+  const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  pills.forEach((pill) => {
+    pill.addEventListener('click', (event) => {
+      event.preventDefault();
+      const target = document.getElementById(pill.dataset.section);
+      if (target) {
+        target.scrollIntoView({ behavior: reducedMotion ? 'auto' : 'smooth', block: 'start' });
+      }
+    });
+  });
+
+  // Reading progress bar (transform: scaleX only)
+  const updateProgress = () => {
+    if (!progressBar || learnPage.hidden) return;
+    const scrollTop = window.scrollY || document.documentElement.scrollTop;
+    const maxScroll = Math.max(1, document.documentElement.scrollHeight - window.innerHeight);
+    const ratio = Math.max(0, Math.min(1, scrollTop / maxScroll));
+    progressBar.style.transform = `scaleX(${ratio.toFixed(4)})`;
+  };
+  window.addEventListener('scroll', updateProgress, { passive: true });
+  window.addEventListener('resize', updateProgress, { passive: true });
+  window.addEventListener('hashchange', updateProgress);
+  updateProgress();
+
+  // Fade sections in once when entering the viewport + track active pill
+  if ('IntersectionObserver' in window) {
+    const revealObs = new IntersectionObserver(
+      (entries) => {
+        for (const entry of entries) {
+          if (entry.isIntersecting) {
+            entry.target.classList.add('is-visible');
+            revealObs.unobserve(entry.target);
+          }
+        }
+      },
+      { threshold: 0.12 }
+    );
+
+    const activeObs = new IntersectionObserver(
+      (entries) => {
+        for (const entry of entries) {
+          if (entry.isIntersecting) {
+            const id = entry.target.id;
+            for (const pill of pills) {
+              const isMatch = pill.dataset.section === id;
+              pill.classList.toggle('is-active', isMatch);
+              if (isMatch) {
+                pill.setAttribute('aria-current', 'true');
+              } else {
+                pill.removeAttribute('aria-current');
+              }
+            }
+          }
+        }
+      },
+      { rootMargin: '-25% 0px -55% 0px', threshold: 0 }
+    );
+
+    for (const section of sections) {
+      if (reducedMotion) {
+        section.classList.add('is-visible');
+      } else {
+        revealObs.observe(section);
+      }
+      activeObs.observe(section);
+    }
+  } else {
+    for (const section of sections) {
+      section.classList.add('is-visible');
+    }
+  }
+}
+
 function initApp() {
   const seq1 = document.getElementById('seq1');
   const seq2 = document.getElementById('seq2');
@@ -3220,6 +3303,7 @@ function initApp() {
   initHeroPreview();
   initBackground();
   initHistorySection();
+  initLearnShell();
   initTypeSelector();
   initFastaInputs();
   initSampleLibrary({
