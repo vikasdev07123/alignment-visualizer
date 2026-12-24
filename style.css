@@ -2556,6 +2556,70 @@ select:focus {
   outline-offset: 2px;
 }
 
+/* Mobile-safe containment: prevent grid/flex children from causing page-level horizontal overflow */
+.hero-copy,
+.hero-preview-column,
+.preview-card,
+.feature-tile,
+.stat-card,
+#page-analysis > section,
+.sequence-grid > .field,
+.scoring-row > .field,
+.algorithm-row > .field,
+.compare-panel,
+.compare-summary-card,
+.history-item,
+.history-item-inner,
+.history-swipe-wrap,
+.history-card,
+.history-open-btn,
+.history-seqs,
+.alignment-section,
+.alignment-wrapper,
+.alignment-blocks,
+.explain-panel,
+.player-controls,
+.player-scrubber-group,
+.fasta-record-info,
+.toast-content {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.hero-preview-column {
+  width: 100%;
+}
+
+.preview-card {
+  max-width: 100%;
+  overflow: hidden;
+}
+
+.preview-matrix-wrapper,
+.matrix-wrapper,
+.alignment-wrapper,
+.alignment-blocks {
+  max-width: 100%;
+  overflow-x: auto;
+}
+
+.explain-line,
+.explain-calc,
+.compare-summary-text,
+.record-meta-text,
+.result-error,
+.result-message,
+.toast-message,
+.fasta-record-desc,
+.history-caption {
+  overflow-wrap: anywhere;
+}
+
+img,
+svg {
+  max-width: 100%;
+}
+
 @media (max-width: 900px) {
   .feature-tiles {
     grid-template-columns: repeat(2, 1fr);
