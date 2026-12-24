@@ -163,7 +163,7 @@ html {
 body {
   margin: 0;
   padding: 0;
-  min-height: 100vh;
+  min-height: 100dvh;
   background: linear-gradient(180deg, var(--bg-page-top) 0%, var(--bg-page-bottom) 62%);
   color: var(--text-main);
   font-family: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
@@ -2743,9 +2743,114 @@ svg {
   }
 
   .toast-stack {
-    right: 50%;
-    transform: translateX(50%);
-    bottom: 1rem;
+    left: 12px;
+    right: 12px;
+    width: calc(100% - 24px);
+    transform: none;
+    bottom: max(12px, env(safe-area-inset-bottom));
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+
+  /* Prevent iOS zoom on focus */
+  input,
+  textarea,
+  select {
+    font-size: 16px;
+  }
+
+  /* Touch-friendly >= 44px hit targets */
+  .player-controls {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0.7rem;
+  }
+
+  .player-buttons {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 0.35rem;
+  }
+
+  .player-btn {
+    min-height: 44px;
+    min-width: 44px;
+    padding: 0.45rem 0.25rem;
+    font-size: 0.78rem;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .player-slider-group,
+  .player-scrubber-group {
+    width: 100%;
+    flex: 1 1 auto;
+  }
+
+  .player-slider-group input[type="range"],
+  .player-scrubber {
+    width: 100%;
+    flex: 1;
+    min-height: 32px;
+  }
+
+  .player-controls input[type="range"]::-webkit-slider-thumb {
+    width: 22px;
+    height: 22px;
+  }
+
+  .player-controls input[type="range"]::-moz-range-thumb {
+    width: 22px;
+    height: 22px;
+  }
+
+  .example-chip,
+  .fasta-btn,
+  .secondary-btn,
+  .carousel-arrow,
+  .theme-toggle,
+  .history-delete-btn {
+    min-height: 44px;
+  }
+
+  .carousel-arrow,
+  .theme-toggle,
+  .history-delete-btn {
+    min-width: 44px;
+  }
+
+  .history-stat,
+  .history-time {
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .nav-links {
+    gap: 0.85rem;
+  }
+
+  .nav-links a {
+    font-size: 0.88rem;
+    white-space: nowrap;
+  }
+}
+
+@media (max-width: 420px) {
+  .nav-brand span {
+    display: none;
+  }
+
+  .top-nav {
+    gap: 0.5rem;
+    padding: 0.7rem 0.75rem;
+  }
+
+  .nav-links {
+    gap: 0.7rem;
+  }
+
+  .nav-links a {
+    font-size: 0.84rem;
   }
 }
 

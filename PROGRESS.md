@@ -152,9 +152,13 @@ Entries are listed oldest first from `git log --oneline --reverse`:
     - Added **Load FASTA file** buttons (`.fasta,.fa,.fna,.txt`), drag-and-drop highlighting, `>1 MB` rejection, multi-record `<dialog>` picker with radio list, record metadata captions with clear `(×)` button, paste detection for `>` headers, privacy note, long-sequence matrix skipping (`len1 * len2 > 2500`), wrapped 60-column colored block alignment view (`> 120` columns), and updated the Home tiles (**FASTA upload** Ready, **Reports and export** Ready).
     - How to check it: Click **Load FASTA file** or drop/paste a FASTA file into either box (multi-record files open the picker dialog); check the metadata caption below the box and the `"Loaded X (N letters)"` toast.
 
-37. **Phase 17: export report and CSV**
+37. **`0ce469a` — Phase 17: export report and CSV**
     - Created pure `export.js` (`csvEscape` with formula-injection protection, `buildTextReport`, `buildSummaryCsv`, `buildMatrixCsv`), added the **Export** button group (**Download report (.txt)**, **Download summary (.csv)**, **Download matrix (.csv)** disabled when hidden) with Blob downloads, compare-mode dual-matrix downloads, `"Report downloaded"` toast, and 5 unit tests in `tests/export.test.js` (`42/42` passing).
     - How to check it: Run an alignment and click **Download report (.txt)**, **Download summary (.csv)**, and **Download matrix (.csv)** — each downloads immediately with the dated filename and a checkmark toast.
+
+38. **Mobile pass (`cce44ea`, `f8c10ed`, touch-friendly commit)**
+    - Added dev-only overflow checker `scripts/check-overflow.mjs` (widths `360`, `390`, `768`, `1024`, light & dark; screenshots saved to git-ignored `.overflow-screenshots/`), fixed flex/grid overflow root causes (`min-width: 0`, `max-width: 100%`, `overflow-wrap: anywhere` — no `overflow-x: hidden` on `body`), added shared `matrix-scale.js` (`ResizeObserver`, `--cell-size` clamped `26px–56px`, sticky header/row labels, `"Swipe to see more"` hint), and upgraded mobile touch ergonomics (`44px` hit targets, `16px` inputs to prevent iOS zoom, full-width sliders, `100dvh`, safe-area toast sizing, brand text hidden under `420px`).
+    - How to re-run the overflow check: install Playwright once (`npm install -D playwright && npx playwright install chromium`), start `npm run dev`, then run `node scripts/check-overflow.mjs`. *(Note: Playwright / headless Chrome is not installed in this environment, so automated screenshots could not be generated here.)*
 
 ## Files
 
