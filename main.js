@@ -27,6 +27,7 @@ import {
   buildSummaryCsv,
   buildMatrixCsv,
 } from './export.js';
+import { attachMatrixScaler } from './matrix-scale.js';
 
 const VALID_BASES = new Set(['A', 'T', 'G', 'C', 'U']);
 const SCRAMBLE_CHARS = ['A', 'T', 'G', 'C'];
@@ -1643,6 +1644,11 @@ function renderMatrix(seq1, seq2, matrix, isStepMatrix = false) {
 
   table.appendChild(tbody);
   wrapper.appendChild(table);
+  attachMatrixScaler(wrapper, seq2.length + 2, {
+    minSize: 26,
+    maxSize: 56,
+    showHint: true,
+  });
   if (!isStepMatrix) {
     resultArea.innerHTML = '';
     resultArea.appendChild(wrapper);

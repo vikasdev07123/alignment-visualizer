@@ -2620,6 +2620,74 @@ svg {
   max-width: 100%;
 }
 
+/* Responsive scaled matrix cells & sticky headers */
+.matrix-wrapper,
+.preview-matrix-wrapper {
+  --cell-size: 44px;
+  position: relative;
+}
+
+.matrix-scroll-hint {
+  position: sticky;
+  left: 0;
+  margin: 0.35rem 0 0;
+  font-size: 0.76rem;
+  font-weight: 600;
+  color: var(--text-muted);
+  text-align: right;
+  pointer-events: none;
+}
+
+.matrix-table th,
+.matrix-table td,
+.preview-matrix th,
+.preview-matrix td,
+.compare-matrix th,
+.compare-matrix td {
+  width: var(--cell-size);
+  min-width: var(--cell-size);
+  height: var(--cell-size);
+  padding: clamp(1px, calc(var(--cell-size) * 0.06), 4px);
+  font-size: clamp(10px, calc(var(--cell-size) * 0.32), 14px);
+}
+
+.matrix-table .base,
+.preview-matrix .base,
+.compare-matrix .base {
+  min-width: clamp(18px, calc(var(--cell-size) * 0.68), 28px);
+  padding: 0 clamp(2px, calc(var(--cell-size) * 0.06), 5px);
+  font-size: clamp(10px, calc(var(--cell-size) * 0.32), 13px);
+  line-height: 1.25;
+}
+
+.matrix-table thead th {
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  background-color: var(--bg-subtle);
+  box-shadow: 0 2px 4px rgba(15, 23, 42, 0.08);
+}
+
+.matrix-table tbody th {
+  position: sticky;
+  left: 0;
+  z-index: 4;
+  background-color: var(--bg-subtle);
+  box-shadow: 2px 0 4px rgba(15, 23, 42, 0.08);
+}
+
+.matrix-table thead th:first-child {
+  left: 0;
+  z-index: 6;
+}
+
+.matrix-table td.cell-path,
+.matrix-table.step-matrix td.cell-path-step,
+.matrix-table.step-matrix td.cell-active,
+.matrix-table.step-matrix td.cell-source {
+  outline-width: 2px;
+}
+
 @media (max-width: 900px) {
   .feature-tiles {
     grid-template-columns: repeat(2, 1fr);

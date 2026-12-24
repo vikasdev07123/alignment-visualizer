@@ -1,4 +1,5 @@
 import { needlemanWunsch } from './alignment.js';
+import { attachMatrixScaler } from './matrix-scale.js';
 
 const PREVIEW_SEQ1 = 'GATTACA';
 const PREVIEW_SEQ2 = 'GATACA';
@@ -104,6 +105,11 @@ function buildPreviewTable(data, animate) {
 
   table.appendChild(tbody);
   wrapper.appendChild(table);
+  attachMatrixScaler(wrapper, PREVIEW_SEQ2.length + 2, {
+    minSize: 26,
+    maxSize: 44,
+    showHint: false,
+  });
   return wrapper;
 }
 
