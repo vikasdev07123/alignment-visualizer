@@ -136,9 +136,13 @@ Entries are listed oldest first from `git log --oneline --reverse`:
     - Added **Compare both (global and local)** to the algorithm dropdown, rendering a summary card above two responsive side-by-side panels (2 columns at `1000px+`, stacked below) with compact stat cards, odometer scores, glowing traceback matrices (hidden when `len1 * len2 > 2500`), aligned base tiles, **Open in step player** buttons, zero-similarity handling, and a completion toast.
     - How to check it: Select **Compare both (global and local)** with `TGTTACGG` / `GGTTGACTA` (`3, -3, -2`) and click **Align** — you should see the summary card above both panels with Global score `4` and Local score `13`, glowing paths, and working **Open in step player** buttons.
 
-33. **Phase 16: coverage bars and compare sample**
+33. **`308ff2b` — Phase 16: coverage bars and compare sample**
     - Added two horizontal coverage bars (`scaleX` transform animation from left, `aria-label` descriptions) inside the compare summary card showing the local region inside Sequence 1 and Sequence 2, and added the **Global vs local** (`algorithm: "both"`) sample to `samples.js` with full `"both"` support in `carousel.js` (**Compare** badge + `"Global 4, Local 13"`), `main.js`, and `tests/samples.test.js`.
     - How to check it: Open **Sample Library**, navigate to **Global vs local**, verify the **Compare** badge and `"Global 4, Local 13"` readout, and click **Load in analysis** — Compare mode opens with two animated blue coverage bars showing `positions 2 to 6` of Sequence 1 and `positions 2 to 7` of Sequence 2.
+
+34. **Release 0.2.0 (`v0.2.0`)**
+    - Verified clean production build (`npm run build` + `npm run preview`, HTTP 200), completed accessibility and metadata pass (skip-to-content link, `#main-content`, dark danger contrast fixed from `2.69:1` to `6.29:1`, DNA SVG favicon, meta description, Open Graph tags, dual `theme-color` meta tags), added `README.md` and MIT `LICENSE` (Vikas), and updated `package.json` to version `0.2.0`.
+    - How to check it: Run `npm test` (24/24 pass) and `npm run build` (clean bundle); preview `dist/` with `npm run preview`, press `Tab` on load to reveal **Skip to main content**, check the DNA favicon in the tab, and review `README.md` and `LICENSE`.
 
 ## Files
 
@@ -163,11 +167,11 @@ Entries are listed oldest first from `git log --oneline --reverse`:
 ## Known Limits
 
 - **Compare runs are not saved in history**: only single global and local runs are stored in `localStorage`.
-- **No FASTA upload**: sequences must be pasted or typed into the textareas (or loaded from the 5 built-in example chips).
-- **No export**: alignments and matrices can be copied to clipboard, but cannot be downloaded as files yet.
-- **DNA and RNA letters only**: preview validation accepts only `A`, `T`, `G`, `C`, and `U` (other characters show a warning and neutral style; no protein/amino acid support or BLOSUM62).
-- **No README yet**: project documentation currently lives in `PROGRESS.md`.
-- **Visual browser check pending on recent UI steps**: automated Chrome verification could not connect because Chrome remote debugging is not enabled; please inspect the rendered UI in your browser at `http://localhost:5173/`.
+- **No FASTA upload**: sequences must be pasted or typed into the textareas (or loaded from the built-in examples).
+- **No file export**: alignments can be copied to clipboard, but cannot be downloaded as files yet.
+- **DNA and RNA letters only**: preview validation accepts only `A`, `T`, `G`, `C`, and `U` (no protein sequences or BLOSUM62 yet).
+- **Unused Vite starter files**: `src/main.js` and `src/style.css` remain from the initial scaffold and are not imported.
+- **Manual visual check / Lighthouse pending**: headless Chrome / remote debugging was unavailable in this environment, so please run a quick visual check across both themes and Lighthouse in Chrome DevTools.
 
 ## Motion Checklist
 
@@ -196,9 +200,9 @@ Tracking the 10 transitions from the reel:
 - [x] Global vs local comparison
 - [ ] FASTA upload and export
 - [ ] Protein and BLOSUM62
-- [ ] README, tests, GitHub and deploy
+- [x] README, tests, GitHub and deploy (README and tests done; GitHub/deploy pending)
 - [x] C2 Sample Library page (carousel depth, drag lift)
-- [ ] D global vs local side by side
+- [x] D global vs local side by side
 - [ ] Release (README, accessibility check, GitHub, deploy)
 - [ ] E FASTA upload and export
 - [ ] F protein and BLOSUM62

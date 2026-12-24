@@ -1,6 +1,17 @@
 {
   "name": "alignment-visualizer",
-  "version": "0.0.0",
+  "version": "0.2.0",
+  "description": "Interactive sequence alignment visualizer for Needleman-Wunsch (global) and Smith-Waterman (local) built with plain HTML, CSS, JavaScript, and Vite.",
+  "keywords": [
+    "bioinformatics",
+    "sequence-alignment",
+    "needleman-wunsch",
+    "smith-waterman",
+    "dynamic-programming",
+    "visualizer",
+    "vanilla-javascript",
+    "vite"
+  ],
   "private": true,
   "type": "module",
   "scripts": {
