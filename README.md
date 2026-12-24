@@ -118,7 +118,6 @@ Open the local URL printed by Vite (typically `http://localhost:5173/`). Do **no
 - `scripts/check-overflow.mjs` — Dev-only Playwright horizontal overflow checker.
 - `tests/` — Unit tests (`alignment`, `blosum62`, `accents`, `export`, `history`, `learn`, `samples`, `sequences`).
 - `PROGRESS.md` — Development log and motion checklist.
-- `src/main.js`, `src/style.css` — Unused starter files from the initial Vite scaffold.
 
 ## Testing
 
