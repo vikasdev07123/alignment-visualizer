@@ -1715,7 +1715,7 @@ function syncThemeUI(theme) {
     toggleBtn.setAttribute('aria-pressed', String(theme === 'dark'));
   }
 
-  const meta = document.querySelector('meta[name="theme-color"]');
+  const meta = document.getElementById('theme-color-meta');
   if (meta) {
     meta.setAttribute('content', theme === 'dark' ? '#0B1220' : '#eaf2ff');
   }

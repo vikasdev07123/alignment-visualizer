@@ -63,6 +63,8 @@
   --base-U-text: #5b21b6;
   --base-gap: #64748b;
   --base-gap-text: #334155;
+  --danger-bg: #e11d48;
+  --danger-text: #ffffff;
 }
 
 /* Refined dark theme */
@@ -129,6 +131,8 @@
   --base-U-text: #D8B4FE;
   --base-gap: #94A3B8;
   --base-gap-text: #CBD5E1;
+  --danger-bg: #BE123C;
+  --danger-text: #FFFFFF;
 }
 
 /* Circular View Transition wipe (only our clip-path animation runs) */
@@ -174,6 +178,30 @@ body {
   height: 100%;
   z-index: -1;
   pointer-events: none;
+}
+
+.skip-link {
+  position: fixed;
+  top: 0.75rem;
+  left: 0.75rem;
+  z-index: 1000;
+  padding: 0.65rem 1.05rem;
+  border-radius: 10px;
+  background-color: var(--primary);
+  color: var(--text-on-primary);
+  font-size: 0.9rem;
+  font-weight: 600;
+  text-decoration: none;
+  box-shadow: var(--shadow-card);
+  transform: translateY(-200%);
+  transition: transform 150ms ease;
+}
+
+.skip-link:focus,
+.skip-link:focus-visible {
+  transform: translateY(0);
+  outline: 2px solid var(--heading);
+  outline-offset: 2px;
 }
 
 /* Sticky top navigation */
@@ -691,7 +719,7 @@ main {
   position: relative;
   border-radius: 14px;
   overflow: hidden;
-  background-color: var(--base-T);
+  background-color: var(--danger-bg);
 }
 
 .history-swipe-action {
@@ -701,8 +729,8 @@ main {
   bottom: 0;
   width: 96px;
   border: none;
-  background-color: var(--base-T);
-  color: #ffffff;
+  background-color: var(--danger-bg);
+  color: var(--danger-text);
   font-family: inherit;
   font-size: 0.86rem;
   font-weight: 700;
