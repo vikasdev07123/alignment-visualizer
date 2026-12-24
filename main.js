@@ -35,6 +35,7 @@ import { attachMatrixScaler } from './matrix-scale.js';
 import { initLearnWidgets } from './learn-ui.js';
 import { ACCENTS, ACCENT_IDS, DEFAULT_ACCENT_ID, getAccentById } from './accents.js';
 import { encodeAnalysis, decodeAnalysis } from './share.js';
+import { registerSW } from 'virtual:pwa-register';
 
 const VALID_BASES = new Set(['A', 'T', 'G', 'C', 'U']);
 const SCRAMBLE_CHARS = ['A', 'T', 'G', 'C'];
@@ -3816,6 +3817,79 @@ function initLearnShell() {
   }
 }
 
+function initPwa() {
+  const slot = document.getElementById('drawer-install-slot');
+  let deferredPrompt = null;
+
+  const isIos = /iphone|ipad|ipod/i.test(navigator.userAgent);
+  const isStandalone =
+    window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
+
+  const renderInstallUi = () => {
+    if (!slot) return;
+    slot.innerHTML = '';
+
+    if (deferredPrompt) {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'cta-btn drawer-install-btn';
+      btn.textContent = 'Install app';
+      btn.addEventListener('click', async () => {
+        if (!deferredPrompt) return;
+        deferredPrompt.prompt();
+        await deferredPrompt.userChoice;
+        deferredPrompt = null;
+        renderInstallUi();
+      });
+      slot.appendChild(btn);
+    } else if (isIos && !isStandalone) {
+      const hint = document.createElement('p');
+      hint.className = 'drawer-install-hint';
+      hint.textContent = 'To install: tap Share, then Add to Home Screen.';
+      slot.appendChild(hint);
+    }
+  };
+
+  window.addEventListener('beforeinstallprompt', (event) => {
+    event.preventDefault();
+    deferredPrompt = event;
+    renderInstallUi();
+  });
+
+  window.addEventListener('appinstalled', () => {
+    deferredPrompt = null;
+    renderInstallUi();
+  });
+
+  renderInstallUi();
+
+  try {
+    const updateSW = registerSW({
+      onOfflineReady() {
+        showToast({
+          type: 'info',
+          title: 'Ready to work offline',
+          message: 'Alignment Visualizer is cached on this device.',
+        });
+      },
+      onNeedRefresh() {
+        showToast({
+          type: 'info',
+          title: 'New version available',
+          message: 'Reload to update to the latest version.',
+          duration: 10000,
+          action: {
+            label: 'Reload',
+            onClick: () => updateSW(true),
+          },
+        });
+      },
+    });
+  } catch {
+    // Ignore SW registration errors in unsupported/dev environments.
+  }
+}
+
 function initMobileActionBar() {
   const bar = document.getElementById('mobile-action-bar');
   const alignBtn = document.getElementById('mobile-align-btn');
@@ -3911,6 +3985,7 @@ function initApp() {
   initAccentPicker();
   initMobileDrawerAndHeader();
   initMobileActionBar();
+  initPwa();
 
   initHeroPreview();
   initBackground();

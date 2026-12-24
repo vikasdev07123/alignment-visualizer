@@ -201,6 +201,22 @@ Entries are listed oldest first from `git log --oneline --reverse`:
     - **Repository**: `https://github.com/vikasdev07123/alignment-visualizer`
     - Added live link and CI/MIT/Live badges to `README.md`, canonical/Open Graph/Twitter metadata to `index.html`, `homepage`/`repository`/`bugs` to `package.json`, `public/robots.txt`, and `public/sitemap.xml` (`71322d0`). Removed unused Vite starter files `src/main.js` and `src/style.css` (`48dd436`). Verified zero `console.log`/`console.table`/`console.debug` calls in production code.
 
+49. **`f0574b0` — Phase 21: hamburger menu and popover fix**
+    - Replaced inline nav links below `900px` with a `44px` hamburger button (`#menu-toggle`, bars morph to `X` with transforms) and a right-side accessible drawer (`role="dialog"`, `aria-modal="true"`, focus trap, `inert` background, scroll lock without shift, swipe-right close, auto-close on route/resize, inline Appearance switch & 7 swatches, GitHub link, version, and install slot). Fixed the desktop accent popover to auto-close `300ms` after selection, on outside click, `Esc`, and page scroll. Added hide-on-scroll-down / show-on-scroll-up header behavior driving `--header-offset` for the Learn pill nav.
+    - How to check it: Shrink the window below `900px`, tap the hamburger icon, verify focus stays trapped, swipe right or press `Esc` to close, and scroll down/up to see the header hide/reappear smoothly.
+
+50. **`d961644` — Phase 21: phone layout polish and sticky action bar**
+    - Tightened mobile spacing (`16px` padding, `20px` gaps), switched Home feature tiles to a `2×2` grid on phones, removed mobile tap highlights with clear `:active` feedback, ensured `>= 44px` touch targets, and added a phone-only sticky bottom **Align** bar on **New Analysis** that hides when typing or when results are visible and lifts toasts above it.
+    - How to check it: Open **New Analysis** at `360px` wide — the sticky **Align** bar stays at the bottom until you focus a sequence box or scroll to the results; open **Home** to see the `2×2` feature tile grid.
+
+51. **`be3b516` — Phase 21: shareable analysis links**
+    - Created pure `share.js` (`encodeAnalysis`, `decodeAnalysis` with strict validation, `-20..20` clamping, `2000`/`5000` length caps, safe defaults, and no HTML injection), added `tests/share.test.js` (`63/63` passing), wired URL loading on startup with `"Shared analysis loaded"` / `"That link is not valid"` toasts, and added a **Share** button inside the export group (`navigator.share` with clipboard fallback and `copyText`).
+    - How to check it: Run an alignment, click **Share**, paste the copied URL into a new tab — it opens **New Analysis**, fills the fields, and runs automatically.
+
+52. **Phase 21: installable offline app and docs (`v1.1.0`)**
+    - Added `vite-plugin-pwa` (`registerType: 'prompt'`), `vite.config.js`, `scripts/make-icons.mjs` (`sharp`), generated `icon-192.png`, `icon-512.png`, `icon-512-maskable.png`, and `apple-touch-icon.png`, linked manifest and Apple touch icon in `index.html`, added update/offline toast prompts and `beforeinstallprompt` / `appinstalled` / iOS Safari hint in the drawer, added `no-cache` headers for `/sw.js` and `/manifest.webmanifest` in `vercel.json`, bumped `package.json` to `1.1.0`, and documented install/offline usage in `README.md`.
+    - How to check it: Run `npm run build` and `npm run preview`, inspect `dist/manifest.webmanifest` and `dist/sw.js`, and install the app on desktop/Android (or iPhone Safari via Share → Add to Home Screen). *(Automated headless browser offline/SW verification could not run in this environment.)*
+
 ## Files
 
 - `index.html` — Page structure and semantic markup: pre-paint theme script, background canvas, sticky nav with theme toggle, Home hero with live preview card and 4 tiles, New Analysis tool with example chips, sequence textareas with preview divs and legend, scoring inputs, algorithm dropdown, **Align** button, and `#result-area`.
@@ -238,6 +254,8 @@ Entries are listed oldest first from `git log --oneline --reverse`:
 - **Protein uses BLOSUM62 only (no PAM, no other matrices); linear gap penalty only; B, Z, J, O and U not supported in protein mode.**
 - **Maximum 2000 letters per sequence; IUPAC nucleotide ambiguity codes such as N are not supported yet.**
 - **Compare runs are not saved in history**: only single global and local runs are stored in `localStorage`.
+- **Shared links contain the sequences in the URL**: long alignments over 2,000 URL characters cannot be shared via link.
+- **Offline mode caches the app, not your history across devices**: recent analyses remain stored locally in each browser's `localStorage`.
 - **Manual visual check / Lighthouse / Playwright / `public/og-image.png` pending**: headless Chrome and Playwright are not installed in this environment.
 
 ## Motion Checklist

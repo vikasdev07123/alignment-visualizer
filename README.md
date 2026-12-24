@@ -135,6 +135,10 @@ This runs Node's built-in test runner (`node --test`) across 8 test files (**57 
 - **Keyboard support**: skip-to-content link, visible focus rings in both themes and all 7 accents, `role="grid"` matrix with roving `tabindex`, arrow-key navigation in the segmented control, accent picker, and carousel, and `Esc` closing dialogs/popovers.
 - **Screen reader notes**: unique page titles per route, focus moves to the active page `<h1>` on hash navigation, rolling odometer digits and scrambling decode tiles are hidden with `aria-hidden="true"` and paired with `.sr-only` final text, and error toasts use `role="alert"`.
 
+## Install and offline
+
+Alignment Visualizer is an installable Progressive Web App (PWA). On desktop or Android browsers that support installation, open the menu (or browser address bar icon) and click **Install app**. On iPhone Safari, tap **Share** → **Add to Home Screen**. Once loaded, the app shell and assets are cached locally so alignments, the Sample Library, and the Learn page continue to work offline.
+
 ## Privacy
 
 - Everything runs 100% in your browser.
