@@ -135,6 +135,16 @@ This runs Node's built-in test runner (`node --test`) across 8 test files (**57 
 - **Keyboard support**: skip-to-content link, visible focus rings in both themes and all 7 accents, `role="grid"` matrix with roving `tabindex`, arrow-key navigation in the segmented control, accent picker, and carousel, and `Esc` closing dialogs/popovers.
 - **Screen reader notes**: unique page titles per route, focus moves to the active page `<h1>` on hash navigation, rolling odometer digits and scrambling decode tiles are hidden with `aria-hidden="true"` and paired with `.sr-only` final text, and error toasts use `role="alert"`.
 
+## Mobile checks
+
+With Playwright installed locally (`npm install -D playwright && npx playwright install chromium`), run:
+
+```bash
+npm run check:mobile
+```
+
+This starts `vite preview` and asserts header visibility, brand text, horizontal overflow, `>= 44px` drawer touch targets, drawer keyboard/theme behavior, popover lockout under `900px`, and zero console errors at `360`, `412`, `899`, and `900px`.
+
 ## Install and offline
 
 Alignment Visualizer is an installable Progressive Web App (PWA). On desktop or Android browsers that support installation, open the menu (or browser address bar icon) and click **Install app**. On iPhone Safari, tap **Share** → **Add to Home Screen**. Once loaded, the app shell and assets are cached locally so alignments, the Sample Library, and the Learn page continue to work offline.
