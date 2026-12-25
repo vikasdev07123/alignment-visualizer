@@ -564,7 +564,7 @@ body {
   transition: background-color 180ms ease;
 }
 
-.drawer-theme-btn[aria-pressed="true"] .drawer-switch-track {
+.drawer-theme-btn[aria-checked="true"] .drawer-switch-track {
   background-color: var(--primary);
 }
 
@@ -580,7 +580,7 @@ body {
   transition: transform 180ms ease;
 }
 
-.drawer-theme-btn[aria-pressed="true"] .drawer-switch-thumb {
+.drawer-theme-btn[aria-checked="true"] .drawer-switch-thumb {
   transform: translateX(20px);
 }
 
@@ -656,26 +656,6 @@ body {
   font-variant-numeric: tabular-nums;
 }
 
-@media (max-width: 899px) {
-  .nav-links {
-    display: none;
-  }
-
-  .menu-toggle {
-    display: inline-flex;
-  }
-}
-
-@media (max-width: 379px) {
-  .brand-name-full {
-    display: none;
-  }
-
-  .brand-name-short {
-    display: inline;
-  }
-}
-
 .top-nav {
   max-width: 1120px;
   margin: 0 auto;
@@ -684,17 +664,26 @@ body {
   align-items: center;
   justify-content: space-between;
   gap: 1rem;
+  flex-wrap: nowrap;
 }
 
 .nav-brand {
   display: inline-flex;
   align-items: center;
   gap: 0.55rem;
+  min-width: 0;
   color: var(--heading);
   font-size: 1.12rem;
   font-weight: 700;
   text-decoration: none;
   letter-spacing: -0.02em;
+  white-space: nowrap;
+}
+
+.brand-name-full {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .brand-icon {
@@ -705,6 +694,33 @@ body {
   display: flex;
   align-items: center;
   gap: 1.35rem;
+}
+
+/* Single authoritative mobile header breakpoint (< 900px) */
+@media (max-width: 899px) {
+  .top-nav {
+    padding: 0.7rem 1rem;
+    flex-wrap: nowrap;
+  }
+
+  .nav-links,
+  .accent-popover {
+    display: none;
+  }
+
+  .menu-toggle {
+    display: inline-flex;
+  }
+}
+
+@media (max-width: 339px) {
+  .brand-name-full {
+    display: none;
+  }
+
+  .brand-name-short {
+    display: inline;
+  }
 }
 
 .nav-actions {
@@ -3727,13 +3743,8 @@ svg {
     padding: 1.25rem 0.85rem 2.5rem;
   }
 
-  .top-nav {
-    padding: 0.8rem 0.9rem;
-    flex-wrap: wrap;
-  }
-
   .feature-tiles {
-    grid-template-columns: 1fr;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
   .stats-grid {
@@ -3835,15 +3846,6 @@ svg {
   .history-time {
     overflow: hidden;
     text-overflow: ellipsis;
-  }
-
-  .nav-links {
-    gap: 0.85rem;
-  }
-
-  .nav-links a {
-    font-size: 0.88rem;
-    white-space: nowrap;
   }
 }
 
@@ -4303,33 +4305,6 @@ svg {
   .player-btn,
   .seg-btn {
     min-height: 44px;
-  }
-}
-
-@media (max-width: 420px) {
-  .nav-brand span {
-    display: none;
-  }
-
-  .top-nav {
-    gap: 0.5rem;
-    padding: 0.65rem 0.75rem;
-  }
-
-  .nav-links {
-    gap: 0.55rem;
-    overflow-x: auto;
-    scrollbar-width: none;
-    -ms-overflow-style: none;
-    max-width: 100%;
-  }
-
-  .nav-links::-webkit-scrollbar {
-    display: none;
-  }
-
-  .nav-links a {
-    font-size: 0.82rem;
   }
 }
 

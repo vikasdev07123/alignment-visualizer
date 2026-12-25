@@ -38,6 +38,8 @@ import { encodeAnalysis, decodeAnalysis } from './share.js';
 import { registerSW } from 'virtual:pwa-register';
 
 const VALID_BASES = new Set(['A', 'T', 'G', 'C', 'U']);
+const MOBILE_BREAKPOINT = 900;
+const MOBILE_MQ = () => window.matchMedia(`(max-width: ${MOBILE_BREAKPOINT - 1}px)`);
 const SCRAMBLE_CHARS = ['A', 'T', 'G', 'C'];
 const previousPreviewLengths = new Map();
 let decodeTimers = [];
@@ -2735,10 +2737,10 @@ function syncThemeUI(theme) {
   const drawerThemeBtn = document.getElementById('drawer-theme-toggle');
   const drawerThemeLabel = document.getElementById('drawer-theme-label');
   if (drawerThemeBtn) {
-    drawerThemeBtn.setAttribute('aria-pressed', String(theme === 'dark'));
+    drawerThemeBtn.setAttribute('aria-checked', String(theme === 'dark'));
   }
   if (drawerThemeLabel) {
-    drawerThemeLabel.textContent = theme === 'dark' ? 'Dark theme' : 'Light theme';
+    drawerThemeLabel.textContent = 'Dark mode';
   }
 
   const meta = document.getElementById('theme-color-meta');
@@ -2870,6 +2872,11 @@ function initAccentPicker() {
   const setOpen = (open, returnFocus = false) => {
     clearTimeout(closeTimer);
     closeTimer = null;
+    if (open && MOBILE_MQ().matches) {
+      popover.hidden = true;
+      toggleBtn.setAttribute('aria-expanded', 'false');
+      return;
+    }
     popover.hidden = !open;
     toggleBtn.setAttribute('aria-expanded', String(open));
     if (open) {
@@ -2964,6 +2971,20 @@ function initAccentPicker() {
     { passive: true }
   );
 
+  window.addEventListener('hashchange', () => {
+    if (!popover.hidden) setOpen(false, false);
+  });
+
+  window.addEventListener('draweropen', () => {
+    if (!popover.hidden) setOpen(false, false);
+  });
+
+  window.addEventListener('resize', () => {
+    if (!popover.hidden && MOBILE_MQ().matches) {
+      setOpen(false, false);
+    }
+  });
+
   syncAccentSwatches();
 }
 
@@ -3044,6 +3065,8 @@ function initMobileDrawerAndHeader() {
     menuToggle.setAttribute('aria-expanded', String(open));
 
     if (open) {
+      window.dispatchEvent(new CustomEvent('draweropen'));
+      syncThemeUI(getCurrentTheme());
       if (header) {
         header.classList.remove('is-hidden');
         updateHeaderOffset(false);
@@ -3155,11 +3178,25 @@ function initMobileDrawerAndHeader() {
   });
 
   window.addEventListener('resize', () => {
-    if (isOpen && window.innerWidth >= 900) {
+    if (isOpen && !MOBILE_MQ().matches) {
       setDrawerOpen(false, false);
     }
     updateHeaderOffset(header ? header.classList.contains('is-hidden') : false);
   });
+
+  // Keep drawer theme switch in sync if system preference changes when no manual choice is saved
+  if (window.matchMedia) {
+    const darkMq = window.matchMedia('(prefers-color-scheme: dark)');
+    darkMq.addEventListener('change', (e) => {
+      let stored = null;
+      try {
+        stored = localStorage.getItem('theme');
+      } catch {}
+      if (!stored) {
+        applyTheme(e.matches ? 'dark' : 'light');
+      }
+    });
+  }
 
   // Auto-hide header on scroll down, show on scroll up
   window.addEventListener(
